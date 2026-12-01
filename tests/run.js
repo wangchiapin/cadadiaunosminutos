@@ -662,6 +662,61 @@ console.log('\n教材同步（MaterialsSync.gs 的純計算）');
     assert.strictEqual(run('把', []).length, 0);
   });
 
+  vm.runInContext(['stdParseMD', 'stdResolveDates'].map(n => fn(html, n)).join('\n'), octx);
+  const run2 = (code, ...args) => JSON.parse(JSON.stringify(vm.runInContext(code, octx)(...args)));
+  test('舊資料編輯後整理：空格子去掉、整堂清空就刪掉那一堂', () => {
+    const r = run2('stdOldCleanStudent', { name: ' Ana ', sheet: '舊1', notes: ['', '備 '], info: { 年齡: ' 30 ', 國籍: '' }, extra: ['  '],
+      lessons: [{ t: '3/1', g: ' 把 ' }, { t: '', g: '  ', m: '' }, { s: '好' }] });
+    assert.deepStrictEqual(r, { name: 'Ana', sheet: '舊1', notes: ['備'], info: { 年齡: '30' }, extra: [], lessons: [{ t: '3/1', g: '把' }, { s: '好' }] });
+  });
+  test('舊資料搬回在學：欄位對應、預付欄空白、備註不遺失、只有數字的預付倒數不帶', () => {
+    const r = run2('stdOldToStudent', { name: 'Ana', sheet: '舊1', notes: ['Ana的媽媽'], extra: ['晚上\n上課'], info: { 年齡: '30', 念過中文嗎: '沒有', 基本狀況: '剛開始' },
+      lessons: [{ m: '預付4堂 ／ 4', t: '3/4\n1000', p: '10', h: '1', g: '拼音', n: '聲調', w: '寫字', s: '很好' }, { m: '3', t: '45453', g: '把' }, { m: '下次調漲' }] });
+    assert.strictEqual(r.isArchived, false);
+    assert.deepStrictEqual([r.basic.name, r.basic.age, r.basic.studied, r.basic.hobby], ['Ana', '30', '沒有', '']);
+    assert.strictEqual(r.basic.status, '剛開始\n舊備註（名字旁）：Ana的媽媽\n舊備註（其他）：晚上 ／ 上課\n舊備註（課堂旁）：下次調漲');
+    assert.deepStrictEqual(r.classes, [
+      { time: '3/4 1000', price: '10', hours: '1', prepaidInput: '', progress: '拼音', next: '聲調', homework: '寫字', status: '很好\n舊備註：預付4堂' },
+      { time: '2024/6/10', price: '', hours: '', prepaidInput: '', progress: '把', next: '', homework: '', status: '' }]);
+  });
+  test('搬回在學的年份：問最後一堂沒寫年份的那列，往前推並存起來', () => {
+    const cls = ['11/5 1000', '12/20', 'X', '1/8', '停課'].map(time => ({ time }));
+    assert.strictEqual(run2('stdOldYearRow', cls), 3);
+    const out = run2('(function(c){ const r = stdOldDateClasses(c, 3, 2023); return { c, r }; })', cls);
+    assert.deepStrictEqual(out.c.map(x => x.ymd || ''), ['2022-11-05', '2022-12-20', '', '2023-01-08', '']);
+    assert.deepStrictEqual(out.r, { first: '2022-11-05', last: '2023-01-08' });
+    assert.strictEqual(run2('stdOldYearRow', [{ time: '3/1' }, { time: '2024/3/8' }]), -1);
+    assert.strictEqual(run2('stdOldYearRow', [{ time: '停課' }]), -1);
+  });
+
+  const merge = (a, b, o) => run2('stdOldMergePlan', a, b, o);
+  const mA = { name: 'Ana', sheet: '舊1', notes: ['備A'], info: { 年齡: '30', 目標: 'HSK3' }, extra: [], lessons: [{ t: '12/20', g: 'A1' }, { t: 'X' }, { t: '1/10', g: 'A2' }] };
+  const mB = { name: 'Beto', sheet: '舊2', notes: [], info: { 目標: '旅行', 國籍: '智利' }, extra: ['x'], lessons: [{ t: '2023/12/25 1000', g: 'B1' }, { t: '2024/3/1', g: 'B2' }] };
+  test('合併：兩邊時間能確定就照時間排、補上年份、沒日期的跟著前一堂；原本兩筆不變', () => {
+    const before = JSON.stringify([mA, mB]);
+    assert.strictEqual(merge(mA, mB, { keep: 'a' }).student, null);
+    const r = merge(mA, mB, { keep: 'a', yearA: '2024' });
+    assert.strictEqual(r.byTime, true);
+    assert.deepStrictEqual(r.student.lessons.map(c => c.t), ['2023/12/20', 'X', '2023/12/25 1000', '2024/1/10', '2024/3/1']);
+    assert.deepStrictEqual([r.first, r.last], ['2023-12-20', '2024-03-01']);
+    assert.strictEqual(JSON.stringify([mA, mB]), before);
+    assert.strictEqual(merge(mA, mB, { yearA: '2999' }).ta.bad, true);
+  });
+  test('合併：基本資料和備註兩邊都留、可選名字、另一個名字記在備註', () => {
+    const s = merge(mA, mB, { keep: 'b', first: 'a' }).student;
+    assert.strictEqual(s.name, 'Beto');
+    assert.deepStrictEqual(s.info, { 年齡: '30', 國籍: '智利', 目標: 'HSK3\n旅行' });
+    assert.deepStrictEqual([s.notes, s.extra, s.sheet], [['備A', 'Ana'], ['x'], '舊1、舊2']);
+  });
+  test('合併：時間不能確定時照選的順序；一樣的課只放一次，再合併一次不會重複', () => {
+    assert.deepStrictEqual(merge(mA, mB, { first: 'b' }).student.lessons.map(c => c.g || c.t), ['B1', 'B2', 'A1', 'X', 'A2']);
+    const once = merge(mA, mB, { yearA: '2024' }).student;
+    const again = merge(once, mB, {});
+    assert.deepStrictEqual([again.byTime, again.skipped, again.student.lessons.length], [true, 2, 5]);
+    assert.deepStrictEqual(again.student.info, once.info);
+    assert.strictEqual(merge(mA, mA, { first: 'a' }).student.lessons.length, 4);
+  });
+
   console.log('\n' + (failed ? '有 ' + failed + ' 項沒通過（通過 ' + passed + ' 項）' : '全部通過（' + passed + ' 項）') + '\n');
   process.exit(failed ? 1 : 0);
 })();

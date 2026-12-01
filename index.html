@@ -1800,7 +1800,7 @@ function escapeHtml(s) {
                 <div id="stdOldActions" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
             </div>
             <input type="file" id="stdOldFile" accept=".xlsx,.xls" style="display:none;" onchange="stdOldFileChosen(this)">
-            <div id="stdOldBody"></div>
+            <div id="stdOldBody" oninput="stdOldInput(event)"></div>
         </div>
 
         <div class="class-record-card" id="stdSearchCard" style="display:none;">
@@ -1907,7 +1907,7 @@ function escapeHtml(s) {
         </div>
         <input type="file" id="fullBackupInput" accept=".json,application/json" style="display:none;" onchange="settingsFullRestoreFile(event)">
         <div class="st-note">
-            ．完整備份包含：課表與設定、每日收入紀錄、實際收入紀錄、學生上課狀況與備課備註，以及你標記的「請假／沒上課有付錢」。TimeTree 的課表本身每 3 小時會自動同步，不用備份。<br>
+            ．完整備份包含：課表與設定、每日收入紀錄、實際收入紀錄、學生上課狀況與備課備註、「舊資料」，以及你標記的「請假／沒上課有付錢」。TimeTree 的課表本身每 3 小時會自動同步，不用備份。<br>
             ．還原時可以勾選要還原哪幾項；還原前會先自動下載一份「還原前的現況」當保險。也可以選以前匯出的舊版 JSON（實際收入紀錄、學生上課狀況）。<br>
             ．要先登入生活帳本帳號、等雲端同步完成才能備份與還原，不然備份到的、或被還原蓋掉的會是舊資料。
         </div>
@@ -5840,6 +5840,13 @@ async function settingsBuildFullBackup(){
         studentRecords: { data: stdDb, notes: stdNotes, renewTpl: stdRenewTpl || null },
         ttMarks: marksList
     };
+    try {
+        const old = await stdOldBackupRead();
+        if (old) obj.oldRecords = old;
+    } catch (e) {
+        console.error(e);
+        warnings.push('讀不到「舊資料」，這份備份沒有包含它。');
+    }
     return { obj: JSON.parse(JSON.stringify(obj)), warnings };
 }
 
@@ -5910,6 +5917,11 @@ function settingsRestoreParts(bp){
     if (Array.isArray(bp.ttMarks) && bp.ttMarks.every(m => isPlainObj(m) && /^[A-Za-z0-9_-]{1,700}$/.test(String(m.id)) && isPlainObj(m.data) && typeof m.data.key === 'string')) {
         parts.push({ key: 'ttMarks', label: '請假／沒上課有付錢的標記', has: bp.ttMarks.length > 0, backup: `${bp.ttMarks.length} 個標記`, current: '',
             note: '只會補回備份裡有的，不會刪掉現有的標記' });
+    }
+    const op = bp.oldRecords;
+    if (isPlainObj(op) && Array.isArray(op.students) && op.students.every(s => isPlainObj(s) && typeof s.name === 'string' && Array.isArray(s.lessons))) {
+        parts.push({ key: 'oldRecords', label: '舊資料（以前的上課紀錄）', has: op.students.length > 0, backup: `${op.students.length} 位學生`, current: '',
+            note: '會整份取代目前的舊資料' });
     }
     return parts;
 }
@@ -6021,6 +6033,8 @@ async function settingsRestorePart(key, bp){
         stdLoadStudentInfo();
         const notesTa = document.getElementById('stdNotesTextarea');
         if (notesTa) notesTa.value = stdNotes;
+    } else if (key === 'oldRecords') {
+        await stdOldBackupRestore(bp.oldRecords);
     } else if (key === 'ttMarks') {
         const list = bp.ttMarks;
         let failed = 0;
@@ -6257,9 +6271,9 @@ function stdSaveDataNow(){
     stdSetSaveStatus('saving');
     // 跟 schedules/{uid} 一樣，故意整份覆寫（不加 merge），避免本機刪除的欄位／學生
     // 因為 Firestore 的深層合併而在下次同步時被還原回來。
-    cloudGuardedSet('std', '學生上課狀況', ref, { data: stdDb, notes: stdNotes, renewTpl: stdRenewTpl || null })
-        .then(ok => stdSetSaveStatus(ok ? 'saved' : 'error'))
-        .catch(e => { console.error(e); stdSetSaveStatus('error'); });
+    return cloudGuardedSet('std', '學生上課狀況', ref, { data: stdDb, notes: stdNotes, renewTpl: stdRenewTpl || null })
+        .then(ok => { stdSetSaveStatus(ok ? 'saved' : 'error'); return ok; })
+        .catch(e => { console.error(e); stdSetSaveStatus('error'); return false; });
 }
 
 function listenStdCloudData(){
@@ -8007,6 +8021,18 @@ window.ccOnLogout = function(){
 .std-old-extra{font-size:12px;color:var(--forest-bark);margin:6px 0;}
 .std-old-extra summary{cursor:pointer;min-height:28px;}
 .std-old-extra div{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px dashed var(--forest-line);padding:4px 0;}
+.std-old-btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;}
+#studentsTab .std-old-form input,#studentsTab .std-old-form textarea,#studentsTab .std-old-table textarea{width:100%;box-sizing:border-box;border:1px solid var(--forest-line);border-radius:6px;padding:5px 6px;font:inherit;font-size:13px;color:var(--forest-deep);background:#fff;resize:vertical;}
+.std-old-table.editing td{padding:3px;white-space:normal;}
+.std-old-merge{display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--forest-deep);}
+.std-old-merge label{display:block;}
+#studentsTab .std-old-merge select,#studentsTab .std-old-merge input[type=text]{display:block;width:100%;max-width:360px;box-sizing:border-box;margin-top:4px;border:1px solid var(--forest-line);border-radius:6px;padding:6px 8px;font:inherit;color:var(--forest-deep);background:#fff;}
+.std-old-merge .std-old-radio{display:flex;align-items:center;gap:6px;margin:6px 0;}
+.std-old-merge input[type=radio]{width:auto;flex:none;margin:0;}
+.std-old-side{border:1px solid var(--forest-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere;}
+#stdOldMergeResult{display:flex;flex-direction:column;gap:4px;}
+#stdOldMergeResult:empty{display:none;}
+#stdOldMergeResult .warn{color:#a04b3f;}
 .std-old-wrap{overflow:auto;max-height:560px;margin-top:10px;border:1px solid var(--forest-line);border-radius:6px;outline:none;}
 .std-old-table{width:100%;min-width:900px;border-collapse:collapse;font-size:13px;color:var(--forest-deep);table-layout:fixed;}
 .std-old-table th{position:sticky;top:0;background:var(--forest-mid);color:#fff;font-size:12px;padding:6px;text-align:left;z-index:1;}
@@ -8026,6 +8052,10 @@ window.ccOnLogout = function(){
 .std-old-table td{display:block;width:100%;border:none;padding:2px 0;}
 .std-old-table tbody tr:nth-child(even) td{background:transparent;}
 .std-old-table td:empty{display:none;}
+.std-old-table.editing td::before{display:block;}
+.std-old-table.editing td.o-t,.std-old-table.editing td.o-p,.std-old-table.editing td.o-h{width:100%;}
+.std-old-table.editing td.o-t::before{content:attr(data-label);}
+#studentsTab .std-old-form input,#studentsTab .std-old-form textarea,#studentsTab .std-old-table textarea,#studentsTab .std-old-merge select,#studentsTab .std-old-merge input[type=text]{font-size:16px;}
 .std-old-table td::before{content:attr(data-label);font-size:11px;color:var(--forest-bark);margin-right:6px;}
 .std-old-table td.o-t,.std-old-table td.o-p,.std-old-table td.o-h{width:auto;}
 .std-old-table td.o-t{font-weight:700;}
