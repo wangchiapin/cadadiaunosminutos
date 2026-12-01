@@ -1794,6 +1794,15 @@ function escapeHtml(s) {
         </div>
         <div id="stdEmptyHint" class="empty-hint">請先在上方選擇或新增一位學生</div>
 
+        <div class="class-record-card" id="stdOldCard" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <div class="sec" style="margin:0;border:none;padding:0;">🗂️ 舊資料</div>
+                <div id="stdOldActions" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+            </div>
+            <input type="file" id="stdOldFile" accept=".xlsx,.xls" style="display:none;" onchange="stdOldFileChosen(this)">
+            <div id="stdOldBody"></div>
+        </div>
+
         <div class="class-record-card" id="stdSearchCard" style="display:none;">
             <div class="sec" style="margin:0 0 10px;border:none;padding:0;">🔍 搜尋課程</div>
             <input type="search" id="stdSearchInput" autocomplete="off" aria-label="關鍵字" placeholder="例：把（兩個詞用空格分開）" oninput="stdSearchOnInput(event)" oncompositionend="stdSearchOnInput()">
@@ -1804,6 +1813,7 @@ function escapeHtml(s) {
                 <label><input type="checkbox" data-field="next" onchange="stdSearchOptsChanged()">下次進度</label>
                 <label><input type="checkbox" data-field="status" onchange="stdSearchOptsChanged()">上課狀況</label>
                 <label class="arch"><input type="checkbox" id="stdSearchArchived" onchange="stdSearchOptsChanged()">包含無緣的學生</label>
+                <label><input type="checkbox" id="stdSearchOld" onchange="stdSearchOptsChanged()">包含舊資料</label>
             </div>
             <div id="stdSearchSummary" aria-live="polite"></div>
             <div id="stdSearchResults" onclick="stdSearchClick(event)" onkeydown="stdSearchKeydown(event)"></div>
@@ -6295,6 +6305,7 @@ function stdToggleView(view){
     const notesCard = document.getElementById('stdNotesCard');
     if(notesCard) notesCard.style.display = 'none';
     if(typeof stdSearchHide === 'function') stdSearchHide();
+    if(typeof stdOldHide === 'function') stdOldHide();
     const selectWrap = document.getElementById('stdStudentSelectWrap');
     if(selectWrap) selectWrap.style.display = '';
 
@@ -6311,6 +6322,7 @@ function stdShowNotes(){
     document.getElementById('stdBtnViewArchived').className = '';
     document.getElementById('stdBtnNotes').className = 'primary';
     if(typeof stdSearchHide === 'function') stdSearchHide();
+    if(typeof stdOldHide === 'function') stdOldHide();
 
     document.getElementById('stdBtnAddStudent').style.display = 'none';
     document.getElementById('stdBtnArchiveStudent').style.display = 'none';
@@ -6383,8 +6395,10 @@ function stdUpdateDropdown(){
         const nameB = (stdDb[idB].basic && stdDb[idB].basic.name) || '未命名學生';
         return stdCompareStudentNames(nameA, nameB);
     });
+    const oldTab = (stdCurrentView === 'archived' && typeof stdOldShow === 'function')
+        ? `<button type="button" class="student-tab old-tab${stdOldOpen ? ' active' : ''}" onclick="stdOldShow()">舊資料</button>` : '';
     if(ids.length === 0){
-        wrap.innerHTML = '<span class="student-tabs-empty">（目前沒有學生）</span>';
+        wrap.innerHTML = '<span class="student-tabs-empty">（目前沒有學生）</span>' + oldTab;
         return;
     }
     // 需要續課／收款提醒的學生，名字旁邊加 🔔（TimeTree 還沒載入或函式還沒就緒時就不加）
@@ -6398,11 +6412,12 @@ function stdUpdateDropdown(){
         const safeName = String(name).replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const bell = (bellIds[id] ? ' 🔔' : '') + (pendCnt[id] ? ' 🔴' + pendCnt[id] : '');
         return `<button type="button" class="student-tab${activeClass}" onclick="stdSelectStudent('${id}')">${safeName}${bell}</button>`;
-    }).join('');
+    }).join('') + oldTab;
 }
 
 /* 點擊「見出紙」名字分頁，直接切換到該學生資料 */
 function stdSelectStudent(id){
+    if(typeof stdOldHide === 'function') stdOldHide();
     stdCurrentId = id || '';
     stdCardAutoScroll = true;
     stdUpdateDropdown();
@@ -6559,6 +6574,7 @@ function stdLoadStudentInfo(){
     const basicCard = document.getElementById('stdBasicInfoCard');
     const classCard = document.getElementById('stdClassRecordCard');
     const emptyHint = document.getElementById('stdEmptyHint');
+    if(typeof stdOldSync === 'function' && stdOldSync()) return;   // 停在「舊資料」分頁
 
     if(!stdCurrentId || !stdDb[stdCurrentId]){
         basicCard.style.display = 'none';
@@ -7471,6 +7487,7 @@ function updateStdGateUI(user){
         stdCloudLoaded = false;
         stdPendingFlush = false;
         if(stdUnsub){ stdUnsub(); stdUnsub = null; }
+        if(typeof stdOldReset === 'function') stdOldReset();
     }
 }
 window.updateStdGateUI = updateStdGateUI;
@@ -7969,6 +7986,53 @@ window.ccOnLogout = function(){
 }
 #studentsTab tr.std-search-hit td{box-shadow:inset 0 3px 0 var(--forest-gold),inset 0 -3px 0 var(--forest-gold);}
 #studentsTab .std-card.std-search-hit{outline:3px solid var(--forest-gold);outline-offset:-3px;}
+/* 🗂️ 舊資料（只能查看） */
+#studentsTab .student-tab.old-tab{border-style:dashed;border-bottom-style:solid;}
+.std-old-msg{font-size:13px;margin:10px 0;line-height:1.6;color:var(--forest-deep);}
+.std-old-empty{font-size:13px;color:var(--forest-bark);padding:18px 4px;line-height:1.8;}
+.std-old-empty button{display:block;margin-top:10px;}
+.std-old-preview{font-size:13px;color:var(--forest-deep);line-height:1.8;margin-top:10px;}
+.std-old-preview .warn{color:var(--forest-berry);font-weight:700;}
+.std-old-preview .btns{display:flex;gap:8px;}
+.std-old-list{display:flex;flex-wrap:wrap;gap:4px 6px;margin:8px 0 12px;max-height:220px;overflow:auto;}
+.std-old-list span{background:var(--forest-gold-pale);border-radius:4px;padding:0 7px;font-size:12px;}
+.std-old-sum{font-size:12px;color:var(--forest-bark);margin:8px 0;}
+#studentsTab .std-old-names{flex:none;max-height:160px;overflow:auto;padding-bottom:4px;border-bottom:1px solid var(--forest-line);}
+.std-old-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:12px 0 6px;color:var(--forest-deep);}
+.std-old-head b{font-size:16px;}
+.std-old-head span,.std-old-note{font-size:12px;color:var(--forest-bark);}
+.std-old-info{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 14px;margin:8px 0;font-size:13px;}
+.std-old-info dt{font-size:11px;color:var(--forest-bark);}
+.std-old-info dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--forest-deep);}
+.std-old-extra{font-size:12px;color:var(--forest-bark);margin:6px 0;}
+.std-old-extra summary{cursor:pointer;min-height:28px;}
+.std-old-extra div{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px dashed var(--forest-line);padding:4px 0;}
+.std-old-wrap{overflow:auto;max-height:560px;margin-top:10px;border:1px solid var(--forest-line);border-radius:6px;outline:none;}
+.std-old-table{width:100%;min-width:900px;border-collapse:collapse;font-size:13px;color:var(--forest-deep);table-layout:fixed;}
+.std-old-table th{position:sticky;top:0;background:var(--forest-mid);color:#fff;font-size:12px;padding:6px;text-align:left;z-index:1;}
+.std-old-table td{border-top:1px solid var(--forest-line);padding:6px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;}
+.std-old-table tbody tr:nth-child(even) td{background:var(--forest-pale);}
+.std-old-table th.o-t{width:110px;}
+.std-old-table th.o-p,.std-old-table th.o-h{width:62px;}
+.std-old-table th.o-m{width:90px;}
+.std-old-table th.o-s{width:22%;}
+#studentsTab .std-old-table tr.hit td{box-shadow:inset 0 3px 0 var(--forest-gold),inset 0 -3px 0 var(--forest-gold);background:var(--forest-gold-pale);}
+@media (max-width:768px){
+.std-old-wrap{overflow:visible;max-height:none;border:none;}
+.std-old-table{display:block;min-width:0;}
+.std-old-table thead{display:none;}
+.std-old-table tbody{display:block;}
+.std-old-table tr{display:flex;flex-wrap:wrap;gap:0 14px;border:1px solid var(--forest-line);border-radius:10px;padding:8px 10px;margin-bottom:8px;}
+.std-old-table td{display:block;width:100%;border:none;padding:2px 0;}
+.std-old-table tbody tr:nth-child(even) td{background:transparent;}
+.std-old-table td:empty{display:none;}
+.std-old-table td::before{content:attr(data-label);font-size:11px;color:var(--forest-bark);margin-right:6px;}
+.std-old-table td.o-t,.std-old-table td.o-p,.std-old-table td.o-h{width:auto;}
+.std-old-table td.o-t{font-weight:700;}
+.std-old-table td.o-t::before{content:none;}
+#studentsTab .std-old-table tr.hit{outline:3px solid var(--forest-gold);outline-offset:-3px;}
+#studentsTab .std-old-table tr.hit td{box-shadow:none;background:transparent;}
+}
 </style>
 
 <script>
@@ -10901,6 +10965,7 @@ function remFormSave() {
 
 </script>
 <script src="lesson-search.js"></script>
+<script src="old-records.js"></script>
 <script src="portal-publish.js"></script>
 </body>
 </html>

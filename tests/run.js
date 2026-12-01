@@ -608,6 +608,60 @@ console.log('\n教材同步（MaterialsSync.gs 的純計算）');
     assert.strictEqual(MS('msBuildDoc')([], 1).fields.files.arrayValue.values.length, 0);
   });
 
+  console.log('\n舊資料（old-records.js）');
+  const octx = vm.createContext({ String, Object, Array, Math, JSON, Map, Set, Number, parseInt, isNaN, RegExp, Date: FakeDate });
+  vm.runInContext([
+    'function stdCompareStudentNames(a, b){ return String(a).localeCompare(String(b)); }',
+    fs.readFileSync(path.join(root, 'lesson-search.js'), 'utf8'),
+    fs.readFileSync(path.join(root, 'old-records.js'), 'utf8')
+  ].join('\n'), octx);
+  // 假資料：版面和舊的 Excel 一樣（名單、兩區、中間重貼的欄位名稱、名字列的備註）
+  const sheet = rows => rows.map(r => r.slice());
+  const AOA = sheet([
+    ['', 'Ana', 'Beto', 'Cora'],
+    ['名字', 'Ana', '', 'Ana的媽媽', '名字', 'Beto', 'Cora', 'Dino'],
+    ['年齡', '30', '', '', '年齡', '', '', ''],
+    ['國籍', '', '智利', '', '國籍', '秘魯', '', '巴西'],
+    ['興趣', '唱歌', '', '', '興趣', '', '', '足球'],
+    ['基本狀況', '剛開始', '', '', '基本狀況', '', '', ''],
+    ['', '預付4堂', '', '', '', '', '', ''],
+    ['', '4', '3', '2', '', '', '', ''],
+    ['時間', '3/4        1000', '3/11 1000', '3/18 1000', '時間', '5/1', '5/2', '5/3'],
+    ['價格', '10', '10', '10', '價格', '12', '12', '12'],
+    ['累積時數', '1', '2', '3', '累積時數', '試教', '2', '3'],
+    ['課程進度', '拼音', '把字句', '', '課程進度', '你好', '把', ''],
+    ['', '聲調', '', '', '', '', '', ''],
+    ['下次進度', '', '', '复习', '下次進度', '', '', ''],
+    ['作業', '', '', '', '作業', '', '', ''],
+    ['上課狀況', '很好', '', '', '上課狀況', '', '', ''],
+    ['名字', 'Eva'],
+    ['時間', '6/1'],
+    ['課程進度', '結果補語']
+  ]);
+  const parse = a => JSON.parse(JSON.stringify(vm.runInContext('stdOldParseSheet', octx)(a, '舊1')));
+  test('照名字欄分學生：名單、堂數重新算、基本資料多的算新學生；其他名字格併到前一位當備註', () => {
+    const r = parse(AOA);
+    assert.deepStrictEqual(r.map(x => [x.name, x.lessons.length, x.notes]), [['Ana', 3, ['Ana的媽媽']], ['Beto', 1, []], ['Cora', 1, []], ['Dino', 1, []], ['Eva', 1, []]]);
+  });
+  test('內容照檔案：多列合併、備註列歸到那一堂、中間重貼的欄位名稱跳過、日期不改年份', () => {
+    const a = parse(AOA)[0];
+    assert.deepStrictEqual(a.lessons[0], { m: '預付4堂 ／ 4', t: '3/4 1000', p: '10', h: '1', g: '拼音\n聲調', s: '很好' });
+    assert.deepStrictEqual(a.lessons[2], { m: '2', t: '3/18 1000', p: '10', h: '3', n: '复习' });
+    assert.deepStrictEqual(a.info, { 年齡: '30', 國籍: '智利', 興趣: '唱歌', 基本狀況: '剛開始' });
+    assert.strictEqual(a.sheet, '舊1');
+    assert.deepStrictEqual(parse([['課表', 'x'], ['名字', 'y']]), []);
+  });
+  test('舊資料搜尋：繁簡一起找、只找勾的欄位、同名加編號、由後往前列', () => {
+    const students = [
+      { name: 'Ana', lessons: [{ t: '3/1', g: '把字句' }, { t: '3/8', n: '把' }, { t: '3/15', g: '把（二）' }] },
+      { name: 'Ana', lessons: [{ t: '4/1', g: '结果补语' }] }];
+    const run = (q, f) => JSON.parse(JSON.stringify(vm.runInContext('(function(s,q,f){ return stdOldSearch(s, stdSearchTerms(q), f); })', octx)(students, q, f)));
+    assert.deepStrictEqual(run('把', ['progress']).map(x => [x.name, x.lessons.map(l => l.index)]), [['Ana（1）', [2, 0]]]);
+    assert.deepStrictEqual(run('把', ['progress', 'next'])[0].lessons.map(l => l.time), ['3/15', '3/8', '3/1']);
+    assert.deepStrictEqual(run('結果補語', ['progress']).map(x => [x.si, x.name]), [[1, 'Ana（2）']]);
+    assert.strictEqual(run('把', []).length, 0);
+  });
+
   console.log('\n' + (failed ? '有 ' + failed + ' 項沒通過（通過 ' + passed + ' 項）' : '全部通過（' + passed + ' 項）') + '\n');
   process.exit(failed ? 1 : 0);
 })();

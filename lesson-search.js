@@ -116,7 +116,8 @@ let stdSearchPrefsLoaded = false;
 
 function stdSearchReadOpts(){
     const fields = Array.from(document.querySelectorAll('#stdSearchCard input[data-field]')).filter(x => x.checked).map(x => x.dataset.field);
-    return { fields, archived: document.getElementById('stdSearchArchived').checked };
+    const old = document.getElementById('stdSearchOld');
+    return { fields, archived: document.getElementById('stdSearchArchived').checked, old: !!(old && old.checked) };
 }
 
 /* 勾選的範圍記在這台裝置（讀寫失敗就用預設：只找課程進度） */
@@ -126,6 +127,8 @@ function stdSearchLoadPrefs(){
     if(!p || !Array.isArray(p.fields)) return;
     document.querySelectorAll('#stdSearchCard input[data-field]').forEach(x => { x.checked = p.fields.indexOf(x.dataset.field) >= 0; });
     document.getElementById('stdSearchArchived').checked = !!p.archived;
+    const old = document.getElementById('stdSearchOld');
+    if(old) old.checked = !!p.old;
 }
 function stdSearchOptsChanged(){
     try { localStorage.setItem(STD_SEARCH_PREF_KEY, JSON.stringify(stdSearchReadOpts())); } catch(e){}
@@ -151,6 +154,7 @@ function stdShowSearch(){
         const el = document.getElementById(i);
         if(el) el.style.display = 'none';
     });
+    if(typeof stdOldHide === 'function') stdOldHide();
     document.getElementById('stdSearchCard').style.display = '';
     if(!stdSearchPrefsLoaded){ stdSearchPrefsLoaded = true; stdSearchLoadPrefs(); }
     stdSearchRender();
@@ -193,34 +197,57 @@ function stdSearchRender(){
     const res = stdSearchRun(stdDb, terms, opts);
     const total = res.reduce((n, s) => n + s.taught, 0);
     const upcoming = res.reduce((n, s) => n + s.upcoming, 0);
-    sum.textContent = res.length
-        ? '找到 ' + res.length + ' 位學生、' + total + ' 堂上過的課' + (upcoming ? '（另有 ' + upcoming + ' 堂尚未上）' : '')
-        : '沒有找到。可以多勾幾個「找哪裡」，或勾「包含無緣的學生」。';
+    // 舊資料（另外存的以前紀錄）：勾了才讀
+    let oldRes = [], oldNote = '';
+    if(opts.old && typeof stdOldListen === 'function'){
+        stdOldListen();
+        if(stdOld.status === 'ready'){
+            oldRes = stdOldSearch(stdOld.students, terms, opts.fields);
+            if(!stdOld.students.length) oldNote = '（還沒有上傳舊資料）';
+        } else oldNote = stdOld.status === 'error' ? '（⚠ 舊資料讀不到）' : '（舊資料載入中…）';
+    }
+    const oldTotal = oldRes.reduce((n, s) => n + s.lessons.length, 0);
+    const found = [];
+    if(res.length) found.push('找到 ' + res.length + ' 位學生、' + total + ' 堂上過的課' + (upcoming ? '（另有 ' + upcoming + ' 堂尚未上）' : ''));
+    if(oldRes.length) found.push('舊資料 ' + oldRes.length + ' 位、' + oldTotal + ' 堂');
+    sum.textContent = (found.length ? found.join('；') : '沒有找到。可以多勾幾個「找哪裡」，或勾「包含無緣的學生」「包含舊資料」。') + oldNote;
     const label = {};
     STD_SEARCH_FIELDS.forEach(f => { label[f[0]] = f[1]; });
+    const hitsHtml = hits => '<div class="hits">' + hits.map(h => '<div><b>' + label[h.field] + '</b>' + stdSearchSnippet(h.text, terms) + '</div>').join('') + '</div>';
+    const groupHtml = (key, open, name, tag, meta, rows) =>
+        '<div class="std-search-group' + (open ? ' open' : '') + '">' +
+        '<div class="std-search-head" role="button" tabindex="0" aria-expanded="' + open + '" data-id="' + escapeHtml(key) + '">' +
+        '<span class="chev">' + (open ? '▾' : '▸') + '</span><span class="name">' + escapeHtml(name) + '</span>' +
+        (tag ? '<span class="tag">' + tag + '</span>' : '') +
+        '<span class="meta">' + escapeHtml(meta) + '</span></div>' + (open ? rows() : '') + '</div>';
+    const isOpen = (key, first) => (key in stdSearchOpen) ? stdSearchOpen[key] : first;
     box.innerHTML = res.map((s, n) => {
-        const open = (s.id in stdSearchOpen) ? stdSearchOpen[s.id] : n === 0;
         const meta = [s.taught + ' 堂'];
         if(s.upcoming) meta.push('尚未上 ' + s.upcoming + ' 堂');
         if(s.last) meta.push('最近一次 ' + s.last.replace(/-/g, '/'));
-        return '<div class="std-search-group' + (open ? ' open' : '') + '">' +
-            '<div class="std-search-head" role="button" tabindex="0" aria-expanded="' + open + '" data-id="' + escapeHtml(s.id) + '">' +
-            '<span class="chev">' + (open ? '▾' : '▸') + '</span><span class="name">' + escapeHtml(s.name) + '</span>' +
-            (s.archived ? '<span class="tag">無緣</span>' : '') +
-            '<span class="meta">' + meta.join('　') + '</span></div>' +
-            (open ? s.lessons.map(l => '<div class="std-search-row">' +
-                '<div class="date">' + escapeHtml(stdSearchDateText(l)) +
-                (l.future ? '<span class="tag future">尚未上</span>' : '') + (l.pending ? '<span class="tag pend">待確認</span>' : '') + '</div>' +
-                '<div class="hits">' + l.hits.map(h => '<div><b>' + label[h.field] + '</b>' + stdSearchSnippet(h.text, terms) + '</div>').join('') + '</div>' +
-                '<button type="button" class="go" data-id="' + escapeHtml(s.id) + '" data-idx="' + l.index + '">看這堂</button>' +
-                '</div>').join('') : '') +
-            '</div>';
+        return groupHtml(s.id, isOpen(s.id, n === 0), s.name, s.archived ? '無緣' : '', meta.join('　'), () => s.lessons.map(l => '<div class="std-search-row">' +
+            '<div class="date">' + escapeHtml(stdSearchDateText(l)) +
+            (l.future ? '<span class="tag future">尚未上</span>' : '') + (l.pending ? '<span class="tag pend">待確認</span>' : '') + '</div>' +
+            hitsHtml(l.hits) +
+            '<button type="button" class="go" data-id="' + escapeHtml(s.id) + '" data-idx="' + l.index + '">看這堂</button>' +
+            '</div>').join(''));
+    }).join('') + oldRes.map((s, n) => {
+        const key = 'old:' + s.si;
+        return groupHtml(key, isOpen(key, !res.length && n === 0), s.name, '舊資料', s.lessons.length + ' 堂', () => s.lessons.map(l => '<div class="std-search-row">' +
+            '<div class="date">' + escapeHtml(l.time || '（未填日期）') + '</div>' +
+            hitsHtml(l.hits) +
+            '<button type="button" class="go" data-old="' + s.si + '" data-idx="' + l.index + '">看這堂</button>' +
+            '</div>').join(''));
     }).join('');
 }
 
 function stdSearchClick(ev){
     const go = ev.target.closest('button.go');
-    if(go){ stdSearchGo(go.dataset.id, Number(go.dataset.idx)); return; }
+    if(go){
+        if(go.dataset.old !== undefined) stdOldGo(Number(go.dataset.old), Number(go.dataset.idx));
+        else stdSearchGo(go.dataset.id, Number(go.dataset.idx));
+        return;
+    }
     const head = ev.target.closest('.std-search-head');
     if(head){
         stdSearchOpen[head.dataset.id] = head.getAttribute('aria-expanded') !== 'true';
