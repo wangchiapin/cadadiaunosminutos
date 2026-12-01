@@ -523,7 +523,59 @@ test('一位學生的多份作業：各自掛到對應的課', () => {
     }
   }
 
-  console.log('\n教材同步（MaterialsSync.gs 的純計算）');
+  console.log('\n搜尋課程（lesson-search.js）');
+const sctx = vm.createContext({ Date: FakeDate, String, Object, Array, Math, JSON, Map, Number, parseInt, isNaN, RegExp });
+vm.runInContext([
+  fn(html, 'stdLocalIso'), fn(html, 'stdParseMD'), fn(html, 'stdResolveDates'), fn(html, 'stdClassDates'), fn(html, 'stdIsFutureTime'),
+  'function stdCompareStudentNames(a, b){ return String(a).localeCompare(String(b)); }',
+  'function escapeHtml(s){ return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }',
+  fs.readFileSync(path.join(root, 'lesson-search.js'), 'utf8')
+].join('\n'), sctx);
+const SDB = {
+  a: { basic: { name: 'Ana' }, classes: [
+    { time: '9/1 1000-1100', progress: '把字句（一）', next: '補語' },
+    { time: '10/20 1000-1100', progress: '复习：把书放在桌上，结果补语', homework: '造句' },
+    { time: '10/30 1000-1100', progress: '把字句（二）' },
+    { time: '10/22 1000', progress: '比較', next: '把字句', status: '很累' } ] },
+  b: { basic: { name: 'Beto' }, classes: [ { time: '10/23 1000', progress: '學過「過」跟把' } ] },
+  c: { isArchived: true, basic: { name: 'Carla' }, classes: [ { time: '8/1 1000', progress: '把字句' } ] }
+};
+const find = (q, o) => vm.runInContext('(function(db,q,o){ return stdSearchRun(db, stdSearchTerms(q), o); })', sctx)(SDB, q, Object.assign({ fields: ['progress'], archived: false }, o));
+const brief = r => JSON.parse(JSON.stringify(r.map(s => [s.id, s.taught, s.upcoming, s.last, s.lessons.map(l => l.index)])));
+test('預設只找課程進度、不含無緣；最近上過的排前面，尚未上的另外算', () => {
+  assert.deepStrictEqual(brief(find('把')), [['b', 1, 0, '2026-10-23', [0]], ['a', 2, 1, '2026-10-20', [2, 1, 0]]]);
+});
+test('勾「下次進度」才找得到那一欄；勾「包含無緣」才列出無緣學生', () => {
+  assert.deepStrictEqual(brief(find('把', { fields: ['progress', 'next'] }))[1][4], [2, 3, 1, 0]);
+  assert.deepStrictEqual(brief(find('把', { archived: true })).map(x => x[0]), ['b', 'a', 'c']);
+  assert.strictEqual(find('把', { fields: [] }).length, 0);
+  assert.strictEqual(find('   ').length, 0);
+});
+test('繁簡一起找：打繁體找得到簡體，打簡體找得到繁體', () => {
+  ['結果補語', '结果补语', '複習', '复习', '放在桌上'].forEach(q => assert.deepStrictEqual(brief(find(q))[0][4], [1], q));
+  ['过', '過'].forEach(q => assert.strictEqual(find(q)[0].id, 'b', q));
+  ['学过', '學過'].forEach(q => assert.strictEqual(find(q).length, 1, q));
+});
+test('常見容易漏的字：为/為/爲、什么/什麼、着/著、里/裡/裏、台/臺、发/發/髮', () => {
+  const n = x => vm.runInContext('stdSearchNorm', sctx)(x).text;
+  [['因為', '因为', '因爲'], ['什麼', '什么'], ['看著', '看着'], ['裡面', '里面', '裏面'], ['臺灣', '台灣', '台湾'], ['發現', '发现'], ['頭髮', '头发'], ['麵', '面'], ['後', '后'], ['説話', '說話', '说话'], ['線', '綫', '线']]
+    .forEach(g => g.forEach(x => assert.strictEqual(n(x), n(g[0]), x + ' 應該等於 ' + g[0])));
+});
+test('兩個詞（含全形空格）要在同一堂都出現，可以分散在不同欄位', () => {
+  assert.deepStrictEqual(brief(find('把　結果'))[0][4], [1]);
+  assert.strictEqual(find('把 比較').length, 0);
+  assert.deepStrictEqual(brief(find('把 比較', { fields: ['progress', 'next'] }))[0][4], [3]);
+  assert.strictEqual(find('復習 造句', { fields: ['progress', 'homework'] }).length, 1);
+});
+test('標色標在原文上（原本的字不會被換掉）、大小寫與全形不影響、特殊字元會跳脫', () => {
+  const snip = (t, q) => vm.runInContext('(function(t,q){ return stdSearchSnippet(t, stdSearchTerms(q)); })', sctx)(t, q);
+  assert.strictEqual(snip('複習<b>結果', '复习 结果'), '<mark>複習</mark>&lt;b&gt;<mark>結果</mark>');
+  assert.strictEqual(snip('𠮷 ＨＳＫ２ 考試', 'hsk2'), '𠮷 <mark>ＨＳＫ２</mark> 考試');
+  const long = snip('一'.repeat(200) + '把' + '二'.repeat(200), '把');
+  assert.ok(long.startsWith('…') && long.endsWith('…') && long.includes('<mark>把</mark>') && long.length < 140);
+});
+
+console.log('\n教材同步（MaterialsSync.gs 的純計算）');
   const MS = (() => { const c = vm.createContext({ String, Object, Array, Math, JSON }); vm.runInContext(['msNormName', 'msMatchFolders', 'msBuildFiles', 'msToFs', 'msBuildDoc'].map(n => fn(ms, n)).join('\n'), c); return n => c[n]; })();
   test('資料夾對學生：大小寫、空白、全形不影響；對不到和同名不猜', () => {
     const r = MS('msMatchFolders')([{ id: '1', name: ' alberto(mx) ' }, { id: '2', name: 'Ａna' }, { id: '3', name: 'Zed' }, { id: '4', name: 'Liz' }],

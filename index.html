@@ -1715,6 +1715,7 @@ function escapeHtml(s) {
             <button id="stdBtnAddStudent" onclick="stdAddNewStudent()">+ 新增學生</button>
             <button id="stdBtnArchiveStudent" class="danger" onclick="stdArchiveCurrentStudent()">刪除學生 (移至無緣)</button>
             <button id="stdBtnNotes" onclick="stdShowNotes()">📝 備課備註</button>
+            <button id="stdBtnSearch" onclick="stdShowSearch()">🔍 搜尋課程</button>
             <button id="stdBtnYears" class="danger" style="display:none" onclick="stdOpenYearModal()" title="有些課程紀錄沒有年份，請確認一次">📅 確認年份</button>
         </div>
 
@@ -1792,6 +1793,21 @@ function escapeHtml(s) {
             <div class="std-cards" id="stdClassCards"></div>
         </div>
         <div id="stdEmptyHint" class="empty-hint">請先在上方選擇或新增一位學生</div>
+
+        <div class="class-record-card" id="stdSearchCard" style="display:none;">
+            <div class="sec" style="margin:0 0 10px;border:none;padding:0;">🔍 搜尋課程</div>
+            <input type="search" id="stdSearchInput" autocomplete="off" aria-label="關鍵字" placeholder="例：把（兩個詞用空格分開）" oninput="stdSearchOnInput(event)" oncompositionend="stdSearchOnInput()">
+            <div class="std-search-opts">
+                <span>找哪裡：</span>
+                <label><input type="checkbox" data-field="progress" checked onchange="stdSearchOptsChanged()">課程進度</label>
+                <label><input type="checkbox" data-field="homework" onchange="stdSearchOptsChanged()">作業</label>
+                <label><input type="checkbox" data-field="next" onchange="stdSearchOptsChanged()">下次進度</label>
+                <label><input type="checkbox" data-field="status" onchange="stdSearchOptsChanged()">上課狀況</label>
+                <label class="arch"><input type="checkbox" id="stdSearchArchived" onchange="stdSearchOptsChanged()">包含無緣的學生</label>
+            </div>
+            <div id="stdSearchSummary" aria-live="polite"></div>
+            <div id="stdSearchResults" onclick="stdSearchClick(event)" onkeydown="stdSearchKeydown(event)"></div>
+        </div>
 
         <div class="class-record-card" id="stdNotesCard" style="display:none;">
             <div class="sec" style="margin:0 0 10px;border:none;padding:0;">📝 備課備註</div>
@@ -6256,6 +6272,7 @@ function listenStdCloudData(){
         if(!window._stdHwFirstKick && typeof window.portalHwRefresh === 'function'){ window._stdHwFirstKick = true; try{ window.portalHwRefresh(); }catch(e){ console.error(e); } }   // 學生資料第一次載入完，馬上讀作業狀態（不用等 20 秒）
         if(typeof stdMissingRefresh === 'function') stdMissingRefresh();
         if(stdPendingFlush){ stdPendingFlush = false; stdSaveData(); }
+        if(typeof stdSearchRefresh === 'function') stdSearchRefresh();
         // 若目前正顯示「備課備註」分頁，同步更新文字框內容（避免覆蓋使用者正在輸入的內容）
         const notesTa = document.getElementById('stdNotesTextarea');
         if(notesTa && stdCurrentView === 'notes' && document.activeElement !== notesTa) notesTa.value = stdNotes;
@@ -6277,6 +6294,7 @@ function stdToggleView(view){
 
     const notesCard = document.getElementById('stdNotesCard');
     if(notesCard) notesCard.style.display = 'none';
+    if(typeof stdSearchHide === 'function') stdSearchHide();
     const selectWrap = document.getElementById('stdStudentSelectWrap');
     if(selectWrap) selectWrap.style.display = '';
 
@@ -6292,6 +6310,7 @@ function stdShowNotes(){
     document.getElementById('stdBtnViewActive').className = '';
     document.getElementById('stdBtnViewArchived').className = '';
     document.getElementById('stdBtnNotes').className = 'primary';
+    if(typeof stdSearchHide === 'function') stdSearchHide();
 
     document.getElementById('stdBtnAddStudent').style.display = 'none';
     document.getElementById('stdBtnArchiveStudent').style.display = 'none';
@@ -6536,7 +6555,7 @@ function stdUpdateTaughtInfo(){
 }
 
 function stdLoadStudentInfo(){
-    if(stdCurrentView === 'notes') return; // 「備課備註」分頁自己管理顯示內容，不受學生選取影響
+    if(stdCurrentView === 'notes' || stdCurrentView === 'search') return; // 「備課備註」「搜尋課程」自己管理顯示內容，不受學生選取影響
     const basicCard = document.getElementById('stdBasicInfoCard');
     const classCard = document.getElementById('stdClassRecordCard');
     const emptyHint = document.getElementById('stdEmptyHint');
@@ -7103,6 +7122,9 @@ function stdRenderClasses(){
 
         const tr = document.createElement('tr');
         if(c.pending) tr.className = 'std-pending';
+        const searchHit = typeof stdSearchIsHit === 'function' && stdSearchIsHit(index);
+        if(searchHit) tr.classList.add('std-search-hit');
+        tr.dataset.idx = index;
         tr.innerHTML = `
             <td><input type="text" title="${rd ? rd.replace(/-/g, '/') : ''}" value="${escapeHtml(c.time || '')}" onchange="stdSaveClassRecord(${index}, 'time', this.value); stdRenderClasses();" placeholder="例: 3/4 1100" style="${timeStyle}"></td>
             <td class="zoom-col">${zoomLesson ? `<button class="zoom-btn${zoomOpen ? ' on' : ''}" onclick="stdToggleZoom(${index})" title="看這堂課的 Zoom 摘要">🎥</button>` : ''}</td>
@@ -7145,7 +7167,7 @@ function stdRenderClasses(){
         else if(placeholderVal === '尚未付款' || displayVal === '尚未付款') chip = '<span class="std-card-chip unpaid">尚未付款</span>';
         else if(displayVal !== '' || placeholderVal !== '') chip = '<span class="std-card-chip">剩 ' + escapeHtml(String(displayVal !== '' ? displayVal : placeholderVal)) + '</span>';
         const mv = stdReorderMode ? ('<span class="mvrow" onclick="event.stopPropagation()">' + (index > 0 ? '<button class="mv" onclick="stdMoveClass(' + index + ', -1)">↑</button>' : '<span class="ph"></span>') + (index < classes.length - 1 ? '<button class="mv" onclick="stdMoveClass(' + index + ', 1)">↓</button>' : '<span class="ph"></span>') + '</span>') : '';
-        let h = '<div class="std-card' + (isOpen ? ' open' : '') + (isFutureRow ? ' future' : '') + (c.pending ? ' pending' : '') + '" data-idx="' + index + '">' +
+        let h = '<div class="std-card' + (isOpen ? ' open' : '') + (isFutureRow ? ' future' : '') + (c.pending ? ' pending' : '') + (searchHit ? ' std-search-hit' : '') + '" data-idx="' + index + '">' +
             '<div class="std-card-head" onclick="stdCardToggle(' + index + ')">' +
             '<span class="std-card-date">' + escapeHtml(dateTxt) + '</span>' +
             (clockTxt ? '<span class="std-card-clock">' + escapeHtml(clockTxt) + '</span>' : '') +
@@ -7919,6 +7941,34 @@ window.ccOnLogout = function(){
 #studentsTab tr.std-pending td:last-child{border-right:2px solid #d33;}
 #studentsTab tr.std-pending input,#studentsTab tr.std-pending textarea{background:#fdecea !important;}
 #studentsTab .btn-confirm-row{background:#c0392b;color:#fff;border:none;border-radius:10px;padding:4px 8px;font-size:11px;cursor:pointer;margin-bottom:4px;display:block;}
+/* 🔍 搜尋課程 */
+#stdSearchInput{width:100%;box-sizing:border-box;font-family:inherit;font-size:16px;padding:9px 12px;border-radius:8px;border:1px solid var(--forest-line);background:#fff;color:var(--forest-deep);}
+#stdSearchInput:focus{outline:none;border-color:var(--forest-mid);}
+.std-search-opts{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:8px 0;font-size:13px;color:var(--forest-bark);}
+.std-search-opts label{display:inline-flex;align-items:center;gap:4px;min-height:32px;cursor:pointer;}
+.std-search-opts label.arch{margin-left:8px;}
+#stdSearchSummary{font-size:13px;color:var(--forest-bark);margin:6px 0 8px;line-height:1.6;}
+.std-search-group{border:1px solid var(--forest-line);border-radius:10px;margin-bottom:8px;overflow:hidden;}
+.std-search-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:10px 12px;background:var(--forest-gold-pale);cursor:pointer;color:var(--forest-deep);}
+.std-search-head .name{font-weight:700;font-size:14px;}
+.std-search-head .meta{font-size:12px;color:var(--forest-bark);}
+.std-search-row{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 12px;border-top:1px solid var(--forest-line);font-size:13px;color:var(--forest-deep);}
+.std-search-row .date{font-weight:700;}
+.std-search-row .hits{line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;}
+.std-search-row .hits b{font-size:11px;color:#fff;background:var(--forest-mid);border-radius:4px;padding:1px 5px;margin-right:6px;}
+.std-search-row mark{background:#ffe27a;color:inherit;border-radius:2px;}
+#studentsTab .std-search-row .go{white-space:nowrap;}
+.std-search-group .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;background:var(--forest-pale);color:var(--forest-bark);}
+.std-search-row .date .tag{display:table;margin-top:3px;}
+.std-search-group .tag.pend{background:#c0392b;color:#fff;}
+@media (max-width:768px){
+.std-search-row{grid-template-columns:minmax(0,1fr) auto;}
+.std-search-row .hits{grid-column:1/-1;grid-row:2;}
+.std-search-row .date .tag{display:inline-block;margin:0 0 0 6px;}
+#studentsTab .std-search-row .go{min-height:36px;}
+}
+#studentsTab tr.std-search-hit td{box-shadow:inset 0 3px 0 var(--forest-gold),inset 0 -3px 0 var(--forest-gold);}
+#studentsTab .std-card.std-search-hit{outline:3px solid var(--forest-gold);outline-offset:-3px;}
 </style>
 
 <script>
@@ -8915,6 +8965,7 @@ function stdAddMissingAll(id){
 }
 function stdGoStudent(id){
     if(typeof switchTab === 'function') switchTab('students');
+    if(stdCurrentView !== 'active') stdToggleView('active');
     if(typeof stdSelectStudent === 'function') stdSelectStudent(id);
 }
 
@@ -10849,6 +10900,7 @@ function remFormSave() {
 }
 
 </script>
+<script src="lesson-search.js"></script>
 <script src="portal-publish.js"></script>
 </body>
 </html>
