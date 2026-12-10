@@ -111,6 +111,7 @@ function msLoadStudents_(P, token) {
       var sid = d.name.split('/').pop();
       var f = d.fields || {};
       if (f.archived && f.archived.booleanValue) return;
+      if (sid.indexOf('grp_') === 0) return;   // 後台建立的群組成員沒有教材資料夾；同名時也不能搶走日誌學生的
       var name = f.name && f.name.stringValue;
       if (name) out[sid] = name;
     });

@@ -206,7 +206,8 @@ async function publish(manual){
     var stale = [];
     if(!cleanedThisSession){
       var snap = await window.firebaseGetDocs(window.firebaseCollection(db, 'portal', uid, 'students'));
-      snap.forEach(function(d){ if(!all[d.id]) stale.push(d.id); });
+      // grp_ 開頭是學生日誌管理後台建立的群組成員（diario-de-chino 的 portal-group.js），不是日誌的資料，不能清
+      snap.forEach(function(d){ if(!all[d.id] && d.id.indexOf('grp_') !== 0) stale.push(d.id); });
     }
     if(!changed.length && !stale.length){
       cleanedThisSession = true;

@@ -439,7 +439,7 @@ test('一位學生的多份作業：各自掛到對應的課', () => {
   console.log('\n更新學生頁（portal-publish.js 的寫入流程）');
   {
     const writes = [], deletes = [];
-    let remoteIds = ['gone1'];
+    let remoteIds = ['gone1', 'grp_abc'];   // grp_ 是後台建的群組成員，不能被清掉
     const fakeWin = {
       ledgerUid: 'U1', firebaseDb: {},
       firebaseDoc: (db, ...segs) => segs.join('/'), firebaseCollection: (db, ...segs) => segs.join('/'),
