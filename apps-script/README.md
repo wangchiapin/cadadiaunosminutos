@@ -28,3 +28,12 @@
 - 學生資料裡的 `pending`（待確認）、`ymd`（背後存的完整日期）不會寫進 Google Sheet。
 - 學生基本資料多了 `ttKeys`（TimeTree 標題開頭），會自動出現在 Sheet 的學生總覽欄位。
 - 週報用同一套規則推算年份、對應 TimeTree 標題（`wrClassDates`、`wrResolveTitle`），改網頁的規則時要一起改。
+
+## 自動建立 Zoom 會議（ZoomMeetings.gs）
+
+照 TimeTree「課表」建立未來 7 天的 Zoom 會議（一堂一個連結），網頁 TimeTree 分頁的日檢視可複製連結。
+- 跟 `Code.gs`、`WeeklyReport.gs` 放在同一個 Apps Script 專案。
+- 「指令碼屬性」新增 `ZOOM_ACCOUNT_ID`、`ZOOM_CLIENT_ID`、`ZOOM_CLIENT_SECRET`、`ZOOM_USER_EMAIL`。
+- Zoom App 權限：`meeting:write:meeting:admin`、`meeting:update:meeting:admin`、`meeting:delete:meeting:admin`。
+- 先 `previewZoomMeetings()`（只列出），再 `syncZoomMeetings()`，最後 `installZoomMeetingsTrigger()` 每小時跑；取消用 `removeZoomMeetingsTrigger()`。
+- 連結寫在 `users/{uid}/zoomNotes/_links`。

@@ -717,6 +717,45 @@ console.log('\n教材同步（MaterialsSync.gs 的純計算）');
     assert.strictEqual(merge(mA, mA, { first: 'a' }).student.lessons.length, 4);
   });
 
+  /* ---------- Zoom 自動建立會議 ---------- */
+  const zmSrc = fs.readFileSync(path.join(root, 'apps-script', 'ZoomMeetings.gs'), 'utf8');
+  const zm = vm.createContext({ Date, String, Object, Array, Number, parseInt, isNaN, RegExp });
+  vm.runInContext(fn(wr, 'wrResolveTitle') + '\n' + between(zmSrc, 'const ZM_DAYS', '// ---------- Firestore') + '\nthis.plan = zmPlan;', zm);
+  const now = Date.parse('2026-12-15T09:00:00+08:00');
+  const students = { a: { basic: { name: 'Ana' } }, b: { basic: { name: 'Alberto(MX)', ttKeys: 'Alberto墨西哥' } } };
+  const ev = (key, date, time, title, extra) => Object.assign({ key, date, startTime: time, endTime: '23:00', title, allDay: false }, extra);
+  const link = (date, start, extra) => Object.assign({ id: '1', url: 'u', topic: 'Ana', date, start, minutes: 60 }, extra);
+  const plan = (events, links, marks) => JSON.parse(JSON.stringify(zm.plan(events, marks || {}, students, links || {}, now)));
+  const one = (date, time) => [ev('k', date, time, 'Ana', { endTime: String(+time.slice(0, 2) + 1).padStart(2, '0') + time.slice(2) })];
+  test('Zoom：只建未來 7 天內、還沒開始的課', () => {
+    const p = plan([ev('past', '2026-12-15', '08:00', 'Ana'), ev('in', '2026-12-22', '08:00', 'Ana'), ev('out', '2026-12-22', '10:00', 'Ana')]);
+    assert.deepStrictEqual(p.create.map(w => w.key), ['in']);
+  });
+  test('Zoom：整天行程、請假、沒上課有付錢不建；認不出的列出來', () => {
+    const p = plan([ev('d', '2026-12-16', '', 'Ana', { allDay: true }), ev('l', '2026-12-16', '10:00', 'Ana'), ev('p', '2026-12-16', '11:00', 'Ana'), ev('x', '2026-12-16', '12:00', '看牙')], {}, { l: { leave: true }, p: { paidAbsence: true } });
+    assert.deepStrictEqual([p.create, p.unmatched.length], [[], 1]);
+  });
+  test('Zoom：會議名稱沿用現在 Zoom 上的叫法、長度照課表', () => {
+    const p = plan([ev('k', '2026-12-16', '10:00', 'Alberto墨西哥', { endTime: '11:30' })]);
+    assert.deepStrictEqual([p.create[0].topic, p.create[0].minutes], ['Alberto', 90]);
+  });
+  test('Zoom：建過且沒變動 → 什麼都不做', () => {
+    const p = plan(one('2026-12-16', '10:00'), { k: link('2026-12-16', '10:00') });
+    assert.deepStrictEqual([p.create, p.update, p.remove, p.forget], [[], [], [], []]);
+  });
+  test('Zoom：改時間（就算移到 7 天以後）→ 改同一個會議', () => {
+    const p = plan(one('2026-12-30', '14:00'), { k: link('2026-12-16', '10:00') });
+    assert.deepStrictEqual([p.create.length, p.update[0].date, p.remove.length], [0, '2026-12-30', 0]);
+  });
+  test('Zoom：課取消或請假 → 刪掉還沒上的會議', () => {
+    assert.deepStrictEqual(plan([], { k: link('2026-12-16', '10:00') }).remove, ['k']);
+    assert.deepStrictEqual(plan(one('2026-12-16', '10:00'), { k: link('2026-12-16', '10:00') }, { k: { leave: true } }).remove, ['k']);
+  });
+  test('Zoom：已經開始或上完的課不刪；超過一天只清紀錄', () => {
+    const p = plan([], { now: link('2026-12-15', '08:30'), old: link('2026-12-13', '10:00') });
+    assert.deepStrictEqual([p.remove, p.forget], [[], ['old']]);
+  });
+
   console.log('\n' + (failed ? '有 ' + failed + ' 項沒通過（通過 ' + passed + ' 項）' : '全部通過（' + passed + ' 項）') + '\n');
   process.exit(failed ? 1 : 0);
 })();

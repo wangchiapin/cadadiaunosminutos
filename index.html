@@ -1220,6 +1220,8 @@ function escapeHtml(s) {
   display:flex;flex-direction:column;justify-content:center;
 }
 #view-coursecal .cc-agenda-card .t{font-size:11px;opacity:.75;}
+#view-coursecal .cc-agenda-card{position:relative;}
+#view-coursecal .cc-zoom-copy{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid rgba(0,0,0,.2);background:#fff;color:#222;cursor:pointer;white-space:nowrap;}
 #view-coursecal .cc-agenda-card .n{font-size:14px;font-weight:700;display:flex;align-items:center;gap:5px;}
 #view-coursecal .cc-agenda-card.paid-absence .n .name-text{text-decoration:line-through;}
 #view-coursecal .cc-agenda-card.leave .n .name-text{text-decoration:line-through;}
@@ -7762,6 +7764,21 @@ function shiftDayView(deltaDays){
   openDayView(addDaysISO(currentDayISO, deltaDays));
 }
 
+/* 日檢視卡片右側的「複製連結」：複製這一堂的 Zoom 連結（不會打開標記視窗） */
+function zoomCopyButton(url){
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "cc-zoom-copy"; b.textContent = "🔗 複製連結";
+  b.addEventListener("click", async e=>{
+    e.stopPropagation();
+    try{
+      await navigator.clipboard.writeText(url);
+      b.textContent = "✓ 已複製";
+      setTimeout(()=>{ b.textContent = "🔗 複製連結"; }, 1500);
+    }catch(err){ prompt("複製這個 Zoom 連結：", url); }
+  });
+  return b;
+}
+
 function renderDayView(){
   const d = new Date(currentDayISO+"T00:00:00");
   const wdFull = ["日","一","二","三","四","五","六"][d.getDay()];
@@ -7819,6 +7836,8 @@ function renderDayView(){
     if(o.leave){ const lv=document.createElement("span"); lv.textContent="💤"; n.appendChild(lv); }
     if(conflicts.length){ const w=document.createElement("span"); w.textContent="⚠️"; n.appendChild(w); }
     card.appendChild(t); card.appendChild(n);
+    const zoomUrl = !o.leave && typeof window.ttZoomLink === 'function' ? window.ttZoomLink(o.ttKey) : '';
+    if(zoomUrl) card.appendChild(zoomCopyButton(zoomUrl));
 
     card.addEventListener("click", ()=>{
       if(typeof window.ttOpenMarkDialog === 'function') window.ttOpenMarkDialog(o.date, o.ttKey);
@@ -8084,7 +8103,8 @@ let state = null;          // ttSync/state 的內容
 let stateLoaded = false;
 let stateError = null;
 let marks = {};            // key -> {leave, paidAbsence}
-let unsubState = null, unsubMarks = null;
+let zoomLinks = {};        // key -> {url, date, start}（Apps Script 的 ZoomMeetings.gs 寫入，網頁唯讀）
+let unsubState = null, unsubMarks = null, unsubZoom = null;
 const listeners = [];
 
 function notify(){
@@ -8140,6 +8160,15 @@ window.ttOnLogin = function(user){
       },
       err=>{ console.error('TimeTree：讀取標記失敗', err); }
     );
+    unsubZoom = window.firebaseOnSnapshot(
+      window.firebaseDoc(window.firebaseDb, 'users', uid, 'zoomNotes', '_links'),
+      snap=>{
+        try{ zoomLinks = snap.exists() ? JSON.parse((snap.data() || {}).json || '{}') : {}; }
+        catch(e){ zoomLinks = {}; }
+        notify();
+      },
+      err=>{ console.error('Zoom：讀取連結失敗', err); }
+    );
   }catch(e){
     console.error('TimeTree：連線失敗', e);
     stateLoaded = true; stateError = e; notify();
@@ -8149,12 +8178,14 @@ window.ttOnLogin = function(user){
 window.ttOnLogout = function(){
   if(unsubState) unsubState();
   if(unsubMarks) unsubMarks();
-  unsubState = unsubMarks = null;
-  uid = null; state = null; stateLoaded = false; stateError = null; marks = {};
+  if(unsubZoom) unsubZoom();
+  unsubState = unsubMarks = unsubZoom = null;
+  uid = null; state = null; stateLoaded = false; stateError = null; marks = {}; zoomLinks = {};
   notify();
 };
 
 window.ttSubscribe = function(fn){ listeners.push(fn); };
+window.ttZoomLink = function(key){ return (zoomLinks[key] && zoomLinks[key].url) || ''; };
 // 比這支程式更早載入的分頁（例如每日上課收入）會先把要通知的函式放在等候清單裡
 (window.ttPendingSubscribers || []).forEach(fn=> listeners.push(fn));
 window.ttPendingSubscribers = { push: fn=> listeners.push(fn) };
