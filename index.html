@@ -6194,8 +6194,10 @@ function saveEntry(){
   });
   if(conflict){alert('這個時間跟同一天的另一堂課重疊了，請調整開始時間、每堂上課時間或堂數');return;}
 
+  const wasInSchedule=getStudents()[name]!==undefined;   // 存檔前課表上就已經有這個名字（多排一堂課）
   schedule[currentCell.key]={name,color,startMin,durationMin,perClassMin,classCount};
   closeModal();renderSched();scheduleSave();
+  if(typeof stdOfferCreateFile==='function')stdOfferCreateFile(name,wasInSchedule);
 }
 function deleteEntry(e,key){e.stopPropagation();delete schedule[key];renderSched();scheduleSave();}
 function clearAll(){if(confirm('確定要清空整張課表嗎？')){schedule={};rates={};renderSched();scheduleSave();return true;}return false;}
@@ -6513,6 +6515,21 @@ function stdCreateAllFromSchedule(){
 }
 
 function stdAddNewStudent(){ openRosterModal(); }
+
+/* 課表新增一位「新名字」後：「學生上課狀況」還沒有同名檔案（在學或無緣都算有）→ 問要不要一起建立。
+   請假標記 X、課表上本來就有的名字、雲端資料還沒載入完時都不問。 */
+function stdShouldOfferFile(name, wasInSchedule){
+    const n = stdNameKey(name);
+    if(!n || n === 'X' || wasInSchedule) return false;
+    if(!stdCloudLoaded) return false;
+    return !Object.values(stdDb).some(s => stdNameKey(s && s.basic && s.basic.name) === n);
+}
+function stdOfferCreateFile(name, wasInSchedule){
+    if(!stdShouldOfferFile(name, wasInSchedule)) return;
+    if(confirm('要同時在「學生上課狀況」建立「' + stdNameKey(name) + '」的檔案嗎？\n\n（按取消就只排課表；之後也可以到「學生上課狀況」按「+ 新增學生」→「建立檔案」補建）')){
+        stdCreateFromSchedule(stdNameKey(name));
+    }
+}
 
 function stdAddNewStudentManual(){
     const name = prompt("請輸入新學生姓名：");

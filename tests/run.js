@@ -756,6 +756,30 @@ console.log('\n教材同步（MaterialsSync.gs 的純計算）');
     assert.deepStrictEqual([p.remove, p.forget], [[], ['old']]);
   });
 
+  console.log('\n課表新增學生 → 詢問是否建立學生上課狀況檔案');
+  {
+    const ctx = vm.createContext({ Object, String, confirm: () => true });
+    vm.runInContext([
+      'var stdCloudLoaded = true; var stdDb = { a: { isArchived: false, basic: { name: "Alexa" } }, b: { isArchived: true, basic: { name: "Megan" } } };',
+      fn(html, 'stdNameKey'), fn(html, 'stdShouldOfferFile'), fn(html, 'stdOfferCreateFile'),
+      'var created = []; function stdCreateFromSchedule(n){ created.push(n); }'
+    ].join('\n'), ctx);
+    const offer = (n, was) => ctx.stdShouldOfferFile(n, was);
+    test('全新名字 → 要問', () => assert.strictEqual(offer('Pedro', false), true));
+    test('名字前後有空白也算同一個名字（不重複問）', () => assert.strictEqual(offer(' Alexa ', false), false));
+    test('已有在學檔案 → 不問', () => assert.strictEqual(offer('Alexa', false), false));
+    test('檔案在「無緣的學生」→ 不問（也不會自動恢復）', () => assert.strictEqual(offer('Megan', false), false));
+    test('請假標記 X、空名字 → 不問', () => { assert.strictEqual(offer('X', false), false); assert.strictEqual(offer('  ', false), false); });
+    test('課表上本來就有這個名字（多排一堂課）→ 不問', () => assert.strictEqual(offer('Pedro', true), false));
+    test('雲端資料還沒載入完 → 不問', () => { ctx.stdCloudLoaded = false; assert.strictEqual(offer('Pedro', false), false); ctx.stdCloudLoaded = true; });
+    test('按確定 → 建立檔案；按取消 → 不建立', () => {
+      ctx.stdOfferCreateFile('Pedro', false);
+      assert.strictEqual(JSON.stringify(ctx.created), '["Pedro"]');
+      ctx.confirm = () => false; ctx.stdOfferCreateFile('Lucia', false);
+      assert.strictEqual(JSON.stringify(ctx.created), '["Pedro"]');
+    });
+  }
+
   console.log('\n' + (failed ? '有 ' + failed + ' 項沒通過（通過 ' + passed + ' 項）' : '全部通過（' + passed + ' 項）') + '\n');
   process.exit(failed ? 1 : 0);
 })();
