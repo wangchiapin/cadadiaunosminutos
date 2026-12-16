@@ -445,10 +445,17 @@ function escapeHtml(s) {
         min-width:520px;
         padding:10px 14px 14px;
     }
-    .chart-panel{
+    .side-col{
         flex:0 0 400px;
+        min-width:0;
+        display:flex;
+        flex-direction:column;
+        gap:14px;
+    }
+    .stats-panel, .chart-panel{
         padding:12px 14px;
     }
+    .stats-panel .stats-btn{margin-top:0;}
     .chart-canvas-wrap{
         position:relative;
         width:100%;
@@ -773,7 +780,7 @@ function escapeHtml(s) {
 
     @media (max-width:1180px){
         .calendar-panel{min-width:100%; order:-1;}
-        .student-panel, .chart-panel{flex:1 1 100%;}
+        .student-panel, .side-col{flex:1 1 100%;}
     }
 
     /* ===== 分頁導覽列 ===== */
@@ -1596,7 +1603,6 @@ function escapeHtml(s) {
                 </thead>
                 <tbody id="student-tbody"></tbody>
             </table>
-            <div id="monthly-summary-area"></div>
         </div>
 
         <!-- 中間：日曆面板 -->
@@ -1623,13 +1629,18 @@ function escapeHtml(s) {
             </div>
         </div>
 
-        <!-- 右側：圖表面板 -->
+        <!-- 右側：每月統計在上、圖表在下 -->
+        <div class="side-col">
+        <div class="stats-panel card">
+            <div id="monthly-summary-area"></div>
+        </div>
         <div class="chart-panel card">
             <div class="panel-heading" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <span>📈 收入圖表</span>
                 <select id="chartKindSelect" onchange="chartSelectChanged(this.value)" style="font-size:12px;padding:3px 6px;border:1px solid var(--forest-mid,#6b8f6b);border-radius:6px;background:#fffdf8;color:#5b4a37;max-width:60%;"></select>
             </div>
             <div class="chart-canvas-wrap"><canvas id="incomeChart"></canvas></div>
+        </div>
         </div>
     </div>
 </div>
