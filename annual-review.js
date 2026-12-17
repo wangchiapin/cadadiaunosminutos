@@ -197,6 +197,137 @@ function arCompute(year, src) {
     return s;
   }
 
+
+  /* ---------- 下載成 IG 限動圖（1080×1920） ---------- */
+  const ES_MONTH = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const ES_COUNTRY = { '墨西哥':'México','西班牙':'España','秘魯':'Perú','秘鲁':'Perú','智利':'Chile','阿根廷':'Argentina','哥倫比亞':'Colombia','哥伦比亚':'Colombia','瓜地馬拉':'Guatemala','危地马拉':'Guatemala','哥斯大黎加':'Costa Rica','巴拿馬':'Panamá','巴拿马':'Panamá','委內瑞拉':'Venezuela','委内瑞拉':'Venezuela','厄瓜多':'Ecuador','厄瓜多爾':'Ecuador','玻利維亞':'Bolivia','烏拉圭':'Uruguay','巴拉圭':'Paraguay','薩爾瓦多':'El Salvador','宏都拉斯':'Honduras','洪都拉斯':'Honduras','尼加拉瓜':'Nicaragua','古巴':'Cuba','多明尼加':'República Dominicana','波多黎各':'Puerto Rico','美國':'Estados Unidos','美国':'Estados Unidos','加拿大':'Canadá','巴西':'Brasil','德國':'Alemania','法國':'Francia','英國':'Reino Unido','義大利':'Italia','日本':'Japón','台灣':'Taiwán','臺灣':'Taiwán','菲律賓':'Filipinas' };
+  const pl = (n, one, many) => num(n) + '\u00a0' + (n === 1 ? one : many);
+  const TXT = {
+    zh: {
+      date: md, lessons: n => num(n) + ' 堂', people: n => n + ' 位', who: i => '學生 ' + i,
+      k: ['今年的我', '最忙的時候', '收入', '我的學生', '我的世界地圖', '里程碑'],
+      h1: y => y + ' 年，我上了', u1: '堂中文課', hours: '講了大約', hoursV: n => num(n) + ' 小時', taught: '陪了', first: '第一堂課',
+      h2: m => m + ' 月是我最忙的一個月', u2: '那個月的堂數', day: '最忙的一天', days: '有上課的日子', daysV: n => n + ' 天',
+      h3: '這一年我賺了', u3: '元', goal: '達成每月目標', goalV: n => n + ' 個月', avg: '平均一堂', avgV: n => num(n) + ' 元',
+      h4: n => n > 1 ? '最常見到我的 ' + n + ' 個人' : '最常見到我的人', fresh: '今年新來', longest: '陪我最久', since: y => y + ' 年開始',
+      h5: n => '我教到 ' + n + ' 個國家的人', zones: '橫跨', zonesV: n => n + ' 個時區', country: c => c,
+      h6: '這一年值得記得的日子', nth: n => '第 ' + num(n) + ' 堂課', withWho: x => '跟 ' + x + ' 上的', anniv: (x, n) => '跟 ' + x + ' 滿 ' + n + ' 年'
+    },
+    es: {
+      date: d => +d.slice(8, 10) + '\u00a0de\u00a0' + ES_MONTH[+d.slice(5, 7) - 1],
+      lessons: n => pl(n, 'clase', 'clases'), people: n => pl(n, 'persona', 'personas'), who: i => 'Estudiante\u00a0' + i,
+      k: ['MI AÑO', 'MI MES MÁS INTENSO', 'INGRESOS', 'MIS ESTUDIANTES', 'MI MAPA', 'MOMENTOS'],
+      h1: y => 'En ' + y + ' di', u1: 'clases de chino', hours: 'Hablé unas', hoursV: n => pl(n, 'hora', 'horas'), taught: 'Enseñé a', first: 'Primera clase',
+      h2: m => ES_MONTH[m - 1][0].toUpperCase() + ES_MONTH[m - 1].slice(1) + ' fue\nmi mes más intenso', u2: 'clases en un solo mes', day: 'Mi día récord', days: 'Días con clase', daysV: n => pl(n, 'día', 'días'),
+      h3: 'Este año gané', u3: 'dólares taiwaneses', goal: 'Meta mensual cumplida', goalV: n => pl(n, 'mes', 'meses'), avg: 'Promedio por clase', avgV: n => num(n),
+      h4: n => n > 1 ? 'Las ' + n + ' personas\ncon las que más hablé' : 'La persona\ncon la que más hablé', fresh: 'Nuevos este año', longest: 'Más tiempo conmigo', since: y => 'desde\u00a0' + y,
+      h5: n => n > 1 ? 'Mis estudiantes\nson de ' + n + ' países' : 'Mis estudiantes\nson de 1 país', zones: 'Repartidos en', zonesV: n => pl(n, 'huso horario', 'husos horarios').replace('huso horario', 'huso\u00a0horario').replace('husos horarios', 'husos\u00a0horarios'),
+      country: c => ES_COUNTRY[c] || c,
+      h6: 'Días para recordar\nde este año', nth: n => 'Clase número ' + num(n), withWho: x => 'con ' + x, anniv: (x, n) => pl(n, 'año', 'años') + ' con ' + x
+    }
+  };
+  function shareSlides(r, lang, pub) {
+    const L = TXT[lang], ids = {}; let next = 1;
+    r.top.forEach(t => { ids[t.name] = next++; });
+    const who = n => { if (!pub) return esc(n); if (!ids[n]) ids[n] = next++; return L.who(ids[n]); };
+    const head = (i, h) => '<div class="x-k">' + L.k[i] + '</div><div class="x-h">' + esc(h).replace(/\n/g, '<br>') + '</div>';
+    const big = (v, u) => '<div class="x-big">' + v + '</div><div class="x-u">' + u + '</div>';
+    const rw = (a, b) => '<div class="x-row"><span>' + a + '</span><b>' + b + '</b></div>';
+    const bar = (a, b, f) => '<div class="x-item"><div class="x-line"><span>' + a + '</span><span>' + b + '</span></div><div class="x-bar" style="width:' + Math.round(f * 100) + '%"></div></div>';
+    const out = [];
+    out.push(head(0, L.h1(r.year)) + big(num(r.lessons), L.u1) + rw(L.hours, L.hoursV(r.hours)) + rw(L.taught, L.people(r.students)) +
+      (r.firstLesson && !pub ? rw(L.first, L.date(r.firstLesson.d)) : ''));
+    if (r.busiestMonth) {
+      let g = '', col = '', k = 0;
+      const d = new Date(r.year, 0, 1), cell = v => {
+        col += '<i style="background:' + (v < 0 ? 'transparent' : ['#eee8da', '#d5dfcf', '#abc2a3', '#7f9f76', '#4f7048'][v]) + '"></i>';
+        if (++k % 7 === 0) { g += '<div>' + col + '</div>'; col = ''; }
+      };
+      for (let i = 0; i < (d.getDay() + 6) % 7; i++) cell(-1);
+      while (d.getFullYear() === r.year) {
+        const n = r.byDay[stdLocalIso(d)] || 0;
+        cell(n ? Math.min(4, Math.ceil(n / r.busiestDay.n * 4)) : 0);
+        d.setDate(d.getDate() + 1);
+      }
+      if (col) g += '<div>' + col + '</div>';
+      out.push(head(1, L.h2(r.busiestMonth)) + big(r.maxMonth, L.u2) + rw(L.day, L.date(r.busiestDay.d)) + rw(L.days, L.daysV(Object.keys(r.byDay).length)) + '<div class="x-grid">' + g + '</div>');
+    } else out.push(null);
+    out.push(pub ? null : head(2, L.h3) + big('<span style="font-size:76px">' + num(r.income) + '</span>', L.u3) +
+      (r.goal ? rw(L.goal, L.goalV(r.goalMonths)) : '') + rw(L.avg, L.avgV(r.avg)));
+    out.push(r.top.length ? head(3, L.h4(r.top.length)) + r.top.map(t => bar(who(t.name), L.lessons(t.count), t.count / r.top[0].count)).join('') +
+      rw(L.fresh, L.people(r.newcomers.length)) + (r.longest ? rw(L.longest, pub ? L.since(r.longest.first.slice(0, 4)) : esc(r.longest.name)) : '') : null);
+    out.push(r.countries.length ? head(4, L.h5(r.countries.length)) + r.countries.slice(0, 7).map(c => bar(esc(L.country(c[0])), L.people(c[1]), c[1] / r.countries[0][1])).join('') +
+      (r.zones > 1 ? rw(L.zones, L.zonesV(r.zones)) : '') : null);
+    const ms = r.milestones.map(m => [L.date(m.d), L.nth(m.n), L.withWho(who(m.name))])
+      .concat(r.anniversaries.map(a => [L.date(a.d), L.anniv(who(a.name), a.years), ''])).slice(0, 6);
+    out.push(ms.length ? head(5, L.h6) + ms.map(m => '<div class="x-item"><div class="x-d">' + m[0] + '</div><b>' + m[1] + '</b>' + (m[2] ? '<div class="x-s">' + m[2] + '</div>' : '') + '</div>').join('') : null);
+    return out;
+  }
+  const xcss = `
+  .x-page{position:fixed;left:-10000px;top:0;width:540px;height:960px;box-sizing:border-box;background:#f3efe6;padding:92px 34px 100px;display:flex;flex-direction:column;color:#4a3d2e;font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+  .x-card{flex:1;box-sizing:border-box;background:#fffdf8;border:1px solid #e4ddcd;border-radius:28px;padding:34px 34px;display:flex;flex-direction:column;justify-content:center}
+  .x-foot{position:absolute;left:0;right:0;bottom:56px;text-align:center;font-size:15px;color:#8a7a66}
+  .x-k{font-size:15px;letter-spacing:.14em;color:#8a7a66;margin-bottom:12px}
+  .x-h{font-size:30px;font-weight:700;line-height:1.35;margin-bottom:26px}
+  .x-big{font-size:104px;font-weight:700;line-height:1.1;color:#a04b3f}
+  .x-u{font-size:19px;color:#7b6b57;margin:8px 0 28px}
+  .x-row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:14px 0;border-top:1px solid #eee7d9;font-size:19px}
+  .x-row b{text-align:right}
+  .x-item{padding:11px 0;border-top:1px solid #eee7d9;font-size:19px;line-height:1.4}
+  .x-line{display:flex;justify-content:space-between;gap:12px}
+  .x-bar{height:9px;border-radius:9px;background:#8fae86;margin-top:8px}
+  .x-d,.x-s{font-size:16px;color:#8a7a66}
+  .x-grid{display:flex;gap:1.5px;margin-top:22px}
+  .x-grid div{display:flex;flex-direction:column;gap:1.5px}
+  .x-grid i{display:block;width:5.7px;height:5.7px;border-radius:1.5px}`;
+  async function exportImages(r, opt, status) {
+    if (typeof html2canvas !== 'function') { status('下載工具還沒載入，重新整理再試一次'); return; }
+    const all = shareSlides(r, opt.lang, opt.pub);
+    const want = (opt.all ? all.map((h, i) => i) : [opt.page]).filter(i => all[i]);
+    if (!want.length) { status(opt.pub && opt.page === 2 ? '公開版不含收入這頁，要存的話把「公開版」關掉' : '這一頁沒有資料可以存'); return; }
+    let n = 0;
+    for (const i of want) {
+      status('製作中… ' + (++n) + ' / ' + want.length);
+      const el = document.createElement('div');
+      el.className = 'x-page';
+      el.innerHTML = '<div class="x-card"><div>' + all[i] + '</div></div><div class="x-foot">@cadadiaunosminutos_ben_chino</div>';
+      document.body.appendChild(el);
+      try {
+        const cv = await html2canvas(el, { scale: 2, backgroundColor: '#f3efe6', logging: false });
+        const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = (opt.lang === 'es' ? 'resumen ' : 'review ') + r.year + ' ' + (i + 1) + '.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      } finally { el.remove(); }
+      await new Promise(ok => setTimeout(ok, 450));
+    }
+    status('存好了，在「下載」資料夾');
+  }
+  function openDownload() {
+    const t = ov.querySelector('.ar-track');
+    const page = Math.round(t.scrollLeft / t.clientWidth);
+    const year = +ov.querySelector('select').value;
+    const d = document.createElement('div');
+    d.className = 'ar-dl';
+    d.innerHTML = '<form><h3>下載成限動圖</h3>' +
+      '<label><input type="radio" name="scope" value="one" checked> 這一頁</label><label><input type="radio" name="scope" value="all"> 全部</label><hr>' +
+      '<label><input type="radio" name="lang" value="es" checked> Español</label><label><input type="radio" name="lang" value="zh"> 中文</label><hr>' +
+      '<label><input type="checkbox" name="pub" checked> 公開版（不含收入、不顯示學生名字）</label>' +
+      '<div class="ar-dl-msg"></div><div class="ar-dl-btns"><button type="button" data-c>取消</button><button class="go">下載</button></div></form>';
+    ov.appendChild(d);
+    d.querySelector('[data-c]').onclick = () => d.remove();
+    d.querySelector('form').onsubmit = async e => {
+      e.preventDefault();
+      const f = e.target, b = f.querySelector('.go');
+      b.disabled = true;
+      const msg = m => { f.querySelector('.ar-dl-msg').textContent = m; };
+      try { await exportImages(compute(year), { all: f.scope.value === 'all', lang: f.lang.value, pub: f.pub.checked, page }, msg); }
+      catch (err) { console.error(err); msg('下載失敗，再試一次'); }
+      b.disabled = false;
+    };
+  }
   let ov = null;
   function close() { if (ov) { ov.remove(); ov = null; document.removeEventListener('keydown', key); } }
   function key(e) {
@@ -212,7 +343,7 @@ function arCompute(year, src) {
     const r = compute(year), s = slides(r);
     const years = [...new Set([year, ...r.years])].sort((a, b) => b - a);
     ov.innerHTML = '<div class="ar-top"><select>' + years.map(y => '<option' + (y === year ? ' selected' : '') + '>' + y + '</option>').join('') +
-      '</select><button type="button" data-x>關閉</button></div><div class="ar-track">' +
+      '</select><div style="display:flex;gap:8px"><button type="button" data-dl>⬇️ 下載</button><button type="button" data-x>關閉</button></div></div><div class="ar-track">' +
       s.map(x => '<div class="ar-slide"><div class="ar-card"><div class="ar-in"><div class="ar-k">' + x[0] + '</div><h2 class="ar-h">' + x[1] + '</h2>' + x[2] + '</div></div></div>').join('') +
       '</div><div class="ar-nav"><button type="button" data-s="-1" aria-label="上一頁">‹</button><div class="ar-dots">' + s.map(() => '<i></i>').join('') +
       '</div><button type="button" data-s="1" aria-label="下一頁">›</button></div>';
@@ -226,6 +357,7 @@ function arCompute(year, src) {
     t.addEventListener('scroll', sync); sync();
     ov.querySelector('select').onchange = e => render(+e.target.value);
     ov.querySelector('[data-x]').onclick = close;
+    ov.querySelector('[data-dl]').onclick = openDownload;
     ov.querySelectorAll('[data-s]').forEach(b => b.onclick = () => go(+b.dataset.s));
   }
   window.openAnnualReview = function () {
@@ -238,7 +370,17 @@ function arCompute(year, src) {
   };
 
   const style = document.createElement('style');
-  style.textContent = css;
+  style.textContent = css + xcss + `
+  .ar-dl{position:absolute;inset:0;background:rgba(60,48,30,.35);display:flex;align-items:center;justify-content:center;padding:16px}
+  .ar-dl form{width:min(340px,100%);box-sizing:border-box;background:#fffdf8;border-radius:20px;padding:20px}
+  .ar-dl h3{margin:0 0 10px;font-size:17px}
+  .ar-dl label{display:block;padding:9px 0;font-size:15px}
+  .ar-dl hr{border:0;border-top:1px solid #eee7d9;margin:6px 0}
+  .ar-dl-msg{font-size:13px;color:#a04b3f;min-height:20px;margin:8px 0}
+  .ar-dl-btns{display:flex;justify-content:flex-end;gap:8px}
+  .ar-dl button{padding:9px 18px;border-radius:999px;border:1px solid #d8cfbd;background:#fff;color:#5b4a37;font-size:14px;cursor:pointer}
+  .ar-dl button.go{background:#a04b3f;border-color:#a04b3f;color:#fff}
+  .ar-dl button:disabled{opacity:.5}`;
   document.head.appendChild(style);
   const panel = document.querySelector('.side-col .stats-panel');
   if (panel) {
