@@ -109,7 +109,6 @@ function arCompute(year, src) {
   const md = d => +d.slice(5, 7) + ' 月 ' + +d.slice(8, 10) + ' 日';
 
   const css = `
-  .ar-entry{display:block;width:100%;box-sizing:border-box;margin:0 0 12px;padding:11px;border-radius:12px;border:1px solid var(--forest-line,#ddd5c4);background:#fffdf8;color:#5b4a37;font-size:14px;font-weight:700;cursor:pointer}
   .ar-ov{position:fixed;inset:0;z-index:100000;background:#f3efe6;display:flex;flex-direction:column;color:#4a3d2e}
   .ar-top{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 6px}
   .ar-top select,.ar-top button{font-size:14px;padding:7px 12px;border-radius:999px;border:1px solid #d8cfbd;background:#fffdf8;color:#5b4a37}
@@ -382,13 +381,22 @@ function arCompute(year, src) {
   .ar-dl button.go{background:#a04b3f;border-color:#a04b3f;color:#fff}
   .ar-dl button:disabled{opacity:.5}`;
   document.head.appendChild(style);
-  const panel = document.querySelector('.side-col .stats-panel');
-  if (panel) {
+  /* 入口：電腦版在「設定」左邊，手機版在「更多」選單的「設定」上面 */
+  const setBtn = document.getElementById('settingsBtn');
+  if (setBtn) {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'ar-entry'; b.id = 'arEntry';
-    b.textContent = '🎁 年度回顧';
+    b.type = 'button'; b.className = 'tab-btn tab-extra'; b.id = 'arEntry';
+    b.innerHTML = '<span class="ti">🎁</span> <span class="tl">年度回顧</span>';
     b.onclick = window.openAnnualReview;
-    panel.parentNode.insertBefore(b, panel);
+    setBtn.parentNode.insertBefore(b, setBtn);
+  }
+  const setItem = document.getElementById('settingsMenuItem');
+  if (setItem) {
+    const m = document.createElement('button');
+    m.type = 'button'; m.id = 'arMenuItem';
+    m.textContent = '🎁 年度回顧';
+    m.onclick = () => { if (typeof closeTabMore === 'function') closeTabMore(); window.openAnnualReview(); };
+    setItem.parentNode.insertBefore(m, setItem);
   }
 
   /* 12 月：等雲端學生資料載入後跳一張小卡，按過任一個按鈕這一年就不再跳 */
