@@ -780,6 +780,36 @@ console.log('\n教材同步（MaterialsSync.gs 的純計算）');
     });
   }
 
+  console.log('\n年度回顧（annual-review.js）');
+  {
+    const ctx = vm.createContext({ Object, String, Number, Math, Array, Set, parseFloat, isNaN });
+    vm.runInContext(fs.readFileSync(path.join(root, 'annual-review.js'), 'utf8'), ctx);
+    const c = (time, ymd, extra) => Object.assign({ time, ymd, progress: '把' }, extra || {});
+    const src = {
+      today: '2026-10-24', classDates: cs => cs.map(x => x.ymd), isFuture: () => false,
+      startMin: web.stdZoomStartMin, endMin: web.stdZoomEndMin, tzOf: id => id,
+      goals: { 115: 1000 }, studentInfo: { A: { nat: 'mx' } },
+      incomeData: { '2026-03-01': ['600', '600', ''], '2026-04-01': ['500'], '2025-10-24': ['1000'], '2025-10-25': ['9999'] },
+      stdDb: {
+        a: { basic: { name: 'A', nationality: '墨西哥', startDate: '2024-02-01' }, classes: [
+          c('3/1 1000-1130', '2026-03-01'), c('3/1 1400-1430', '2026-03-01'), c('5/2 1000-1100', '2025-05-02'),
+          c('4/1 1000-1100', '2026-04-01', { progress: '沒上課有付錢' }), c('4/2 1000-1100', '2026-04-02', { pending: true }), c('12/1 1000-1100', '2026-12-01')] },
+        b: { basic: { name: 'B' }, classes: [c('6/1 1000-1100', '2026-06-01')] },
+        z: { basic: { name: 'Z' }, classes: [c('6/1 1000-1100', '2023-06-01')] }
+      }
+    };
+    const r = ctx.arCompute(2026, src);
+    test('只算今年、已到、已確認、有上課的課', () => assert.strictEqual(r.lessons, 3));
+    test('時數照上課時間算', () => assert.strictEqual(r.hours, 3));
+    test('這一年沒上課的學生不算', () => assert.strictEqual(r.students, 2));
+    test('最忙的月份與日子', () => assert.deepStrictEqual([r.busiestMonth, r.busiestDay.d, r.busiestDay.n], [3, '2026-03-01', 2]));
+    test('收入，去年只比到同一天', () => assert.deepStrictEqual([r.income, r.prevIncome, r.avg], [1700, 1000, 567]));
+    test('達成目標的月數', () => assert.strictEqual(r.goalMonths, 1));
+    test('新學生、沒填起始日、沒填國籍', () => assert.strictEqual(JSON.stringify([r.newcomers, r.noStartDate, r.noCountry]), '[["B"],["B"],["B"]]'));
+    test('滿幾年', () => assert.strictEqual(JSON.stringify(r.anniversaries), '[{"name":"A","years":2,"d":"2026-02-01"}]'));
+    test('完全沒資料不會壞', () => assert.strictEqual(ctx.arCompute(2026, Object.assign({}, src, { stdDb: {}, incomeData: {} })).lessons, 0));
+  }
+
   console.log('\n' + (failed ? '有 ' + failed + ' 項沒通過（通過 ' + passed + ' 項）' : '全部通過（' + passed + ' 項）') + '\n');
   process.exit(failed ? 1 : 0);
 })();
