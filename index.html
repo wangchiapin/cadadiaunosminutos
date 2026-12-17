@@ -456,6 +456,7 @@ function escapeHtml(s) {
         padding:12px 14px;
     }
     .stats-panel .stats-btn{margin-top:0;}
+    .stats-panel .summary-report-table{margin-bottom:0;}
     .chart-canvas-wrap{
         position:relative;
         width:100%;
@@ -640,22 +641,22 @@ function escapeHtml(s) {
 
     /* ===== 月結彙總表(左側面板下方) ===== */
     .summary-grand{
-        display:flex; gap:6px; margin-top:14px; margin-bottom:8px;
+        display:flex; gap:6px; margin-bottom:6px;
     }
-    .summary-grand div{
+    .summary-grand > div{
         flex:1; background:var(--forest-mid); color:#fff; border-radius:6px;
-        padding:7px 4px; text-align:center;
+        padding:5px 4px; text-align:center; line-height:1.3;
     }
-    .summary-grand .label{font-size:10px; opacity:0.85; margin-bottom:2px;}
+    .summary-grand .label{font-size:10px; opacity:0.85;}
     .summary-grand .value{font-size:14px; font-weight:700;}
     .summary-year{
-        display:flex; gap:6px; margin-top:6px; margin-bottom:8px;
+        display:flex; gap:6px; margin-bottom:6px;
     }
-    .summary-year div{
+    .summary-year > div{
         flex:1; background:var(--forest-pale); color:var(--forest-deep); border-radius:6px;
-        padding:7px 4px; text-align:center; border:1px solid var(--forest-mid);
+        padding:5px 4px; text-align:center; line-height:1.3; border:1px solid var(--forest-mid);
     }
-    .summary-year .label{font-size:10px; opacity:0.85; margin-bottom:2px; color:var(--forest-bark);}
+    .summary-year .label{font-size:10px; opacity:0.85; color:var(--forest-bark);}
     .summary-year .value{font-size:14px; font-weight:700; color:var(--forest-mid);}
     .summary-report-table{
         width:100%; border-collapse:collapse; text-align:center; margin-bottom:6px; font-size:12px;
