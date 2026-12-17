@@ -124,7 +124,6 @@ function arCompute(year, src) {
   .ar-u{font-size:14px;color:#7b6b57;margin:4px 0 22px}
   .ar-row{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid #eee7d9;font-size:15px}
   .ar-row b{text-align:right}
-  .ar-note{font-size:12px;color:#998974;margin-top:16px;line-height:1.6}
   .ar-grid{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;margin:18px 0 4px}
   .ar-grid i{aspect-ratio:1;border-radius:2px;background:#eee8da}
   .ar-grid i.l1{background:#d5dfcf}.ar-grid i.l2{background:#abc2a3}.ar-grid i.l3{background:#7f9f76}.ar-grid i.l4{background:#4f7048}
@@ -135,6 +134,12 @@ function arCompute(year, src) {
   .ar-nav button{width:44px;height:44px;border-radius:50%;border:1px solid #d8cfbd;background:#fffdf8;font-size:20px;color:#5b4a37;cursor:pointer}
   .ar-nav button:disabled{opacity:.3}
   .ar-dots{display:flex;gap:7px}.ar-dots i{width:7px;height:7px;border-radius:50%;background:#d8cfbd}.ar-dots i.on{background:#a04b3f}
+  @media (min-width:640px){
+    .ar-nav{justify-content:center;min-height:14px}
+    .ar-nav button{position:absolute;top:50%;transform:translateY(-50%)}
+    .ar-nav button[data-s="-1"]{left:calc(50% - 220px - 58px)}
+    .ar-nav button[data-s="1"]{left:calc(50% + 220px + 14px)}
+  }
   .ar-pop{position:fixed;z-index:9000;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));width:min(340px,calc(100% - 32px));box-sizing:border-box;background:#fffdf8;border:1px solid #e4ddcd;border-radius:18px;padding:18px;box-shadow:0 8px 28px rgba(60,48,30,.18);text-align:center;color:#4a3d2e}
   .ar-pop p{margin:0 0 14px;font-size:16px;font-weight:700}
   .ar-pop button{padding:9px 18px;border-radius:999px;border:1px solid #d8cfbd;background:#fff;color:#5b4a37;font-size:14px;margin:0 4px;cursor:pointer}
@@ -163,14 +168,12 @@ function arCompute(year, src) {
     return '<div class="ar-grid">' + h + '</div>';
   }
   const row = (a, b) => '<div class="ar-row"><span>' + a + '</span><b>' + b + '</b></div>';
-  const missing = (label, names) => names.length ? '<div class="ar-note">' + label + '：' + names.map(esc).join('、') + '</div>' : '';
 
   function slides(r) {
     const s = [];
     s.push(['今年的你', r.year + ' 年，你上了', '<div class="ar-big">' + num(r.lessons) + '</div><div class="ar-u">堂中文課</div>' +
       row('講了大約', num(r.hours) + ' 小時') + row('陪了', r.students + ' 位學生') +
-      (r.firstLesson ? row('第一堂課', md(r.firstLesson.d) + '，' + esc(r.firstLesson.name)) : '') +
-      (r.ongoing ? '<div class="ar-note">算到今天為止</div>' : '')]);
+      (r.firstLesson ? row('第一堂課', md(r.firstLesson.d) + '，' + esc(r.firstLesson.name)) : '')]);
     s.push(['最忙的時候', r.busiestMonth ? r.busiestMonth + ' 月是你最忙的一個月' : '這一年還沒有上課紀錄',
       r.busiestMonth ? '<div class="ar-big">' + r.maxMonth + '</div><div class="ar-u">那個月的堂數</div>' +
       row('最忙的一天', md(r.busiestDay.d) + '，' + r.busiestDay.n + ' 堂') + row('有上課的日子', Object.keys(r.byDay).length + ' 天') + heat(r) : '']);
@@ -180,16 +183,14 @@ function arCompute(year, src) {
       diff = row(r.ongoing ? '跟去年同一天為止比' : '跟前一年比', (p >= 0 ? '多 ' : '少 ') + Math.abs(p) + '%');
     }
     s.push(['收入', '這一年你賺了', '<div class="ar-big" style="font-size:46px">' + num(r.income) + '</div><div class="ar-u">元</div>' +
-      diff + (r.goal ? row('達成每月目標 ' + num(r.goal), r.goalMonths + ' 個月') : '') + row('平均一堂', num(r.avg) + ' 元') +
-      '<div class="ar-note">跟「每月統計」用同一份每日收入紀錄</div>']);
+      diff + (r.goal ? row('達成每月目標 ' + num(r.goal), r.goalMonths + ' 個月') : '') + row('平均一堂', num(r.avg) + ' 元')]);
     s.push(['你的學生', '最常見到你的 5 個人',
       r.top.map((t, i) => '<div class="ar-item">' + (i + 1) + '.　' + esc(t.name) + '<span style="float:right">' + t.count + ' 堂</span><div class="ar-bar" style="width:' + Math.round(t.count / r.top[0].count * 100) + '%"></div></div>').join('') +
       row('今年新來', r.newcomers.length + ' 位') +
-      (r.longest ? row('陪你最久', esc(r.longest.name) + '（' + r.longest.first.slice(0, 4) + ' 年開始）') : '') +
-      missing('沒填起始上課日期，先用第一筆上課紀錄算', r.noStartDate)]);
+      (r.longest ? row('陪你最久', esc(r.longest.name) + '（' + r.longest.first.slice(0, 4) + ' 年開始）') : '')]);
     s.push(['你的世界地圖', r.countries.length ? '你教到 ' + r.countries.length + ' 個國家的人' : '還沒有填國籍的學生',
       r.countries.map(c => '<div class="ar-item">' + esc(c[0]) + '<span style="float:right">' + c[1] + ' 位</span><div class="ar-bar" style="width:' + Math.round(c[1] / r.countries[0][1] * 100) + '%"></div></div>').join('') +
-      (r.zones ? row('橫跨', r.zones + ' 個時區') : '') + missing('這幾位沒填國籍，沒算進來', r.noCountry)]);
+      (r.zones ? row('橫跨', r.zones + ' 個時區') : '')]);
     const ms = r.milestones.map(m => '<div class="ar-item">🏁 ' + md(m.d) + '<br><b>日誌裡的第 ' + num(m.n) + ' 堂課</b>，跟 ' + esc(m.name) + ' 上的</div>')
       .concat(r.anniversaries.map(a => '<div class="ar-item">🌱 ' + md(a.d) + '<br><b>跟 ' + esc(a.name) + ' 滿 ' + a.years + ' 年</b></div>'));
     s.push(['里程碑', ms.length ? '這一年值得記得的日子' : '這一年還沒有里程碑', ms.join('')]);
