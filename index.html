@@ -1069,8 +1069,8 @@ function escapeHtml(s) {
 }
 
 /* 💡 懸浮訊息卡：跨分頁常駐（不屬於任何 tab 容器，故不受分頁切換的 display:none 影響），
-   固定在畫面右側，可拖曳、可關閉；桌面版預設展開，手機版預設縮成小圖示（見下方 JS 判斷） */
-.marquee-widget{position:fixed;bottom:20px;right:20px;width:300px;max-width:70vw;background:var(--forest-card);border:1px solid var(--forest-line);border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,0.22);z-index:95;overflow:hidden}
+   固定在畫面左下角，可拖曳、可關閉；桌面版預設展開，手機版預設縮成小圖示（見下方 JS 判斷） */
+.marquee-widget{position:fixed;bottom:20px;left:20px;width:300px;max-width:70vw;background:var(--forest-card);border:1px solid var(--forest-line);border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,0.22);z-index:95;overflow:hidden}
 .marquee-header{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:7px 9px;background:var(--forest-mid);color:#fff;cursor:move;user-select:none}
 .marquee-title{font-size:14px;font-weight:700;font-family:'Noto Serif TC',serif;white-space:nowrap}
 .marquee-controls{display:flex;gap:2px;flex-shrink:0}
@@ -1082,11 +1082,11 @@ function escapeHtml(s) {
 .marquee-dots{display:flex;justify-content:center;gap:3px;padding:0 0 6px}
 .marquee-dots .dot{width:4px;height:4px;border-radius:50%;background:var(--forest-line)}
 .marquee-dots .dot.active{background:var(--forest-mid)}
-.marquee-mini-icon{position:fixed;bottom:20px;right:20px;width:42px;height:42px;border-radius:50%;background:var(--forest-mid);color:#fff;border:none;font-size:18px;box-shadow:0 6px 16px rgba(0,0,0,0.28);cursor:pointer;z-index:95;align-items:center;justify-content:center}
+.marquee-mini-icon{position:fixed;bottom:20px;left:20px;width:42px;height:42px;border-radius:50%;background:var(--forest-mid);color:#fff;border:none;font-size:18px;box-shadow:0 6px 16px rgba(0,0,0,0.28);cursor:pointer;z-index:95;align-items:center;justify-content:center}
 @media(max-width:520px){
-  .marquee-widget{width:230px;bottom:76px;right:10px}
+  .marquee-widget{width:230px;bottom:76px;left:10px}
   .marquee-msg{font-size:13px}
-  .marquee-mini-icon{bottom:76px;right:10px;width:36px;height:36px;font-size:15px}
+  .marquee-mini-icon{bottom:76px;left:10px;width:36px;height:36px;font-size:15px}
 }
 
 /* ============================================================
