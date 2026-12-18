@@ -806,7 +806,20 @@ console.log('\n教材同步（MaterialsSync.gs 的純計算）');
     test('收入，去年只比到同一天', () => assert.deepStrictEqual([r.income, r.prevIncome, r.avg], [1700, 1000, 567]));
     test('達成目標的月數', () => assert.strictEqual(r.goalMonths, 1));
     test('新學生、沒填起始日、沒填國籍', () => assert.strictEqual(JSON.stringify([r.newcomers, r.noStartDate, r.noCountry]), '[["B"],["B"],["B"]]'));
-    test('滿幾年', () => assert.strictEqual(JSON.stringify(r.anniversaries), '[{"name":"A","years":2,"d":"2026-02-01"}]'));
+    test('收入最高月份', () => assert.strictEqual(JSON.stringify(r.bestMonth), '{"m":3,"v":1200}'));
+    test('達標月份列表', () => assert.strictEqual(JSON.stringify(r.goalList), '[3]'));
+    test('里程碑：學生滿 2 年以上、今年第一堂，最多 5 筆，依日期排', () => {
+      const t = r.milestones.map(m => m.t + ':' + m.d);
+      assert.strictEqual(JSON.stringify(t), '["anniv:2026-02-01","first:2026-03-01"]');
+      assert.ok(r.milestones.length <= 5);
+    });
+    test('里程碑：跟某位學生上滿 100 堂、累計整千堂', () => {
+      const many = []; for (let i = 0; i < 100; i++) many.push(c('1/1 1000-1100', '2026-01-' + String(1 + i % 28).padStart(2, '0')));
+      const inc = {}; for (let i = 0; i < 1000; i++) inc['2026-02-' + String(1 + i % 28).padStart(2, '0')] = (inc['2026-02-' + String(1 + i % 28).padStart(2, '0')] || []).concat('1');
+      const r2 = ctx.arCompute(2026, Object.assign({}, src, { stdDb: { a: { basic: { name: 'A' }, classes: many } }, incomeData: inc }));
+      const types = r2.milestones.map(m => m.t);
+      assert.ok(types.includes('stu') && types.includes('total'));
+    });
     test('完全沒資料不會壞', () => assert.strictEqual(ctx.arCompute(2026, Object.assign({}, src, { stdDb: {}, incomeData: {} })).lessons, 0));
   }
 
