@@ -37,7 +37,14 @@ function portalBuildPayload(a){
   var st = a.st || {};
   var basic = st.basic || {};
   var name = String(basic.name || '').trim();
-  if(st.isArchived) return { v: 1, name: name, archived: true };
+  /* 停課的學生：課表、付費拿掉，上過的課（紀錄、堂數）留著。
+     學生頁只有對「還連著群組訂閱」的人顯示這些舊資料，其他停課的人照樣看不到。 */
+  if(st.isArchived) return {
+    v: 1, name: name, archived: true, pay: '', remaining: null,
+    taught: a.taught(st).count,
+    since: /^\d{4}-\d{2}-\d{2}$/.test(String(basic.startDate || '')) ? basic.startDate : '',
+    tz: a.tz || '', lessons: [], log: portalLogOf(st.classes, a.dates), next: null
+  };
 
   var cd = a.countdown(st);
   var pay = basic.payMode || '';

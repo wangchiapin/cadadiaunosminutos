@@ -331,8 +331,12 @@ test('沒設定付費方式：有預付倒數才當包堂，沒有就留空', ()
   const r = P('portalBuildPayload')({ id: 'x', st, occ: [], resolve: () => null, countdown: s => W('stdPortalRemaining')(s), taught: W('stdTaughtStats') });
   assert.strictEqual(r.pay, 'package'); assert.strictEqual(r.remaining, 5);
 });
-test('已封存的學生：只留名字，沒有付費和課表', () => {
-  assert.strictEqual(J2(build('d')), PJ({ v: 1, name: 'Old', archived: true }));
+test('已封存的學生：沒有付費和課表，上課紀錄和堂數留著', () => {
+  const r = build('d', { dates: ['2026-01-01'] });
+  assert.strictEqual(r.archived, true); assert.strictEqual(r.pay, ''); assert.strictEqual(r.remaining, null);
+  assert.strictEqual(J2(r.lessons), '[]'); assert.strictEqual(r.next, null);
+  const kept = build('d', { st: { isArchived: true, basic: { name: 'Old' }, classes: [{ time: '2026/1/1 1000', progress: '把字句' }] }, dates: ['2026-01-01'] });
+  assert.strictEqual(J2(kept.log), PJ([{ d: '2026-01-01', p: '把字句' }]));
 });
 test('課表：只收自己的課；請假標記；整天行程只有「剛好等於姓名」才算；依時間排序', () => {
   const occ = [
