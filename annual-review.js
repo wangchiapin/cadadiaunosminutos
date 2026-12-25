@@ -114,7 +114,7 @@ function arCompute(year, src) {
   const IMG = 'annual-review/';
   const ES_MONTH = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   const ES_ABBR = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-  const ES_COUNTRY = { '墨西哥':'México','西班牙':'España','秘魯':'Perú','秘鲁':'Perú','智利':'Chile','阿根廷':'Argentina','哥倫比亞':'Colombia','哥伦比亚':'Colombia','瓜地馬拉':'Guatemala','危地马拉':'Guatemala','哥斯大黎加':'Costa Rica','巴拿馬':'Panamá','巴拿马':'Panamá','委內瑞拉':'Venezuela','委内瑞拉':'Venezuela','厄瓜多':'Ecuador','厄瓜多爾':'Ecuador','玻利維亞':'Bolivia','烏拉圭':'Uruguay','巴拉圭':'Paraguay','薩爾瓦多':'El Salvador','宏都拉斯':'Honduras','洪都拉斯':'Honduras','尼加拉瓜':'Nicaragua','古巴':'Cuba','多明尼加':'República Dominicana','波多黎各':'Puerto Rico','美國':'Estados Unidos','美国':'Estados Unidos','加拿大':'Canadá','巴西':'Brasil','德國':'Alemania','法國':'Francia','英國':'Reino Unido','義大利':'Italia','日本':'Japón','台灣':'Taiwán','臺灣':'Taiwán','菲律賓':'Filipinas' };
+  const ES_COUNTRY = { '墨西哥':'México','西班牙':'España','秘魯':'Perú','祕魯':'Perú','秘鲁':'Perú','中國':'China','中国':'China','智利':'Chile','阿根廷':'Argentina','哥倫比亞':'Colombia','哥伦比亚':'Colombia','瓜地馬拉':'Guatemala','危地马拉':'Guatemala','哥斯大黎加':'Costa Rica','巴拿馬':'Panamá','巴拿马':'Panamá','委內瑞拉':'Venezuela','委内瑞拉':'Venezuela','厄瓜多':'Ecuador','厄瓜多爾':'Ecuador','玻利維亞':'Bolivia','烏拉圭':'Uruguay','巴拉圭':'Paraguay','薩爾瓦多':'El Salvador','宏都拉斯':'Honduras','洪都拉斯':'Honduras','尼加拉瓜':'Nicaragua','古巴':'Cuba','多明尼加':'República Dominicana','波多黎各':'Puerto Rico','美國':'Estados Unidos','美国':'Estados Unidos','加拿大':'Canadá','巴西':'Brasil','德國':'Alemania','法國':'Francia','英國':'Reino Unido','義大利':'Italia','日本':'Japón','台灣':'Taiwán','臺灣':'Taiwán','菲律賓':'Filipinas' };
   const NB = '\u00a0';
   const pl = (n, one, many) => num(n) + NB + (n === 1 ? one : many);
   const zhList = a => a.join('、') + ' 月';
@@ -217,6 +217,7 @@ function arCompute(year, src) {
   .x-item{padding:8px 0;border-top:1px solid #eee7d9;font-size:17px;line-height:1.4}
   .x-line{display:flex;justify-content:space-between;gap:12px}
   .x-bar{height:8px;border-radius:9px;background:#8fae86;margin-top:6px}
+  .x-tight .x-item{padding:5px 0;font-size:16px}.x-tight .x-bar{height:7px;margin-top:4px}.x-tight .x-row{padding:7px 0}
   .x-d,.x-s{font-size:14px;color:#8a7a66}
   .x-cal{display:grid;grid-template-columns:repeat(6,1fr);gap:10px 12px;margin-top:10px}
   .x-ml{font-size:11px;color:#8a7a66;margin-bottom:3px}
@@ -285,7 +286,7 @@ function arCompute(year, src) {
     /* 4 */ S.push(r.top.length ? { ch: 'thanks', html: head(3, L.h4(r.top.length)) + '@@' +
       r.top.map(t => bar(who(t.name), L.lessons(t.count), t.count / r.top[0].count)).join('') + rw(L.fresh, L.people(r.newcomers.length)) } : null);
     /* 5 */ S.push(r.countries.length ? { ch: 'happy', html: head(4, L.h5(r.countries.length)) + '@@' +
-      r.countries.slice(0, 6).map(c => bar(esc(L.country(c[0])), L.people(c[1]), c[1] / r.countries[0][1])).join('') + (r.zones > 1 ? rw(L.zones, L.zonesV(r.zones)) : '') } : null);
+      (r.countries.length > 6 ? '<div class="x-tight">' : '<div>') + r.countries.slice(0, 8).map(c => bar(esc(L.country(c[0])), L.people(c[1]), c[1] / r.countries[0][1])).join('') + (r.zones > 1 ? rw(L.zones, L.zonesV(r.zones)) : '') + '</div>' } : null);
     /* 6 */ S.push({ ch: 'laugh', fx: r.milestones.length > 0, html: head(5, r.milestones.length ? L.h6 : L.none6) + '@@' +
       r.milestones.map(m => { const t = L.ms(m); return '<div class="x-item a"><div class="x-d">' + L.date(m.d) + '</div><b>' + t[0].replace('{w}', m.name ? who(m.name) : '') + '</b>' +
         (t[1] ? '<div class="x-s">' + t[1].replace('{w}', m.name ? who(m.name) : '') + '</div>' : '') + '</div>'; }).join('') });

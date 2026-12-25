@@ -824,6 +824,11 @@ console.log('\n教材同步（MaterialsSync.gs 的純計算）');
       const types = r2.milestones.map(m => m.t);
       assert.ok(types.includes('stu') && types.includes('total'));
     });
+    test('西文版國名：中國、秘魯（兩種寫法）都有翻譯', () => {
+      const src = fs.readFileSync(path.join(root, 'annual-review.js'), 'utf8');
+      const map = vm.runInNewContext('(' + src.match(/ES_COUNTRY = (\{.*?\});/)[1] + ')');
+      assert.deepStrictEqual(['中國', '秘魯', '祕魯'].map(k => map[k]), ['China', 'Perú', 'Perú']);
+    });
     test('完全沒資料不會壞', () => assert.strictEqual(ctx.arCompute(2026, Object.assign({}, src, { stdDb: {}, incomeData: {} })).lessons, 0));
   }
 
